@@ -1,8 +1,10 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
+import { ACTIONS } from "./actions";
 import type { Snapshot } from "./protocol/messages";
+import type { BeltState } from "./raycast/action";
 import { statistics } from "./raycast/statistics";
 import { stepsToday, today } from "./raycast/today";
-import { formatSpeed, parseSpeeds, STEP } from "./raycast/speed";
+import { formatSpeed, parseSpeeds } from "./raycast/speed";
 import { useTreadmill } from "./raycast/use-treadmill";
 
 type Send = ReturnType<typeof useTreadmill>["send"];
@@ -11,7 +13,7 @@ export default function Command() {
   const { connection, busy, send } = useTreadmill();
   const stopOnly = (
     <ActionPanel>
-      <StopAction send={send} />
+      <BeltActions belt={{ moving: false, canStart: false }} send={send} />
     </ActionPanel>
   );
   switch (connection.status) {
@@ -57,11 +59,7 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
           accessories={statistics(today())}
           actions={
             <ActionPanel>
-              {canStart && <StartAction send={send} />}
-              <StopAction send={send} />
-              {moving && <PauseAction send={send} />}
-              {moving && <StepActions send={send} />}
-              {canStart && <SoundAction send={send} />}
+              <BeltActions belt={{ moving, canStart }} send={send} />
             </ActionPanel>
           }
         />
@@ -83,8 +81,7 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
                     }
                   />
                 )}
-                <StopAction send={send} />
-                {moving && <StepActions send={send} />}
+                <BeltActions belt={{ moving, canStart: false }} send={send} />
               </ActionPanel>
             }
           />
@@ -94,51 +91,14 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
   );
 }
 
-const StartAction = ({ send }: { send: Send }) => (
-  <Action title="Start" icon={Icon.Play} onAction={() => send({ type: "start" }, "Starting…")} />
-);
-
-const StopAction = ({ send }: { send: Send }) => (
-  <Action
-    title="Stop"
-    icon={Icon.Stop}
-    shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
-    onAction={() => send({ type: "stop" }, "Stopping, or use the remote…")}
-  />
-);
-
-const PauseAction = ({ send }: { send: Send }) => (
-  <Action
-    title="Pause"
-    icon={Icon.Pause}
-    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-    onAction={() => send({ type: "pause" }, "Pausing, or use the remote…")}
-  />
-);
-
-const SoundAction = ({ send }: { send: Send }) => (
-  <Action
-    title="Toggle Sound"
-    icon={Icon.SpeakerOn}
-    shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
-    onAction={() => send({ type: "toggleSound" }, "Switching the sound…")}
-  />
-);
-
-const StepActions = ({ send }: { send: Send }) => (
+/** Everything that someone can do with the belt now. */
+const BeltActions = ({ belt, send }: { belt: BeltState; send: Send }) => (
   <>
-    <Action
-      title="Faster"
-      icon={Icon.ChevronUp}
-      shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-      onAction={() => send({ type: "changeSpeed", delta: STEP }, "Going faster…")}
-    />
-    <Action
-      title="Slower"
-      icon={Icon.ChevronDown}
-      shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-      onAction={() => send({ type: "changeSpeed", delta: -STEP }, "Slowing down…")}
-    />
+    {ACTIONS.filter(({ isAvailable }) => isAvailable(belt)).map(
+      ({ command, title, icon, shortcut, request, progress }) => (
+        <Action key={command} title={title} icon={icon} shortcut={shortcut} onAction={() => send(request, progress)} />
+      ),
+    )}
   </>
 );
 

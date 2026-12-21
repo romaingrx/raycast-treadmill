@@ -1,3 +1,5 @@
+import type { Snapshot } from "../protocol/messages";
+
 /** How much one press of faster or slower changes, in km/h. */
 export const STEP = 0.5;
 
@@ -21,3 +23,5 @@ function toSpeed(text: string): number | undefined {
 }
 
 export const formatSpeed = (speed: number): string => `${speed.toFixed(1)} km/h`;
+
+export const describeSpeed = ({ target, speed }: Snapshot): string => `Treadmill at ${formatSpeed(target ?? speed)}`;

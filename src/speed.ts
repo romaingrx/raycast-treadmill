@@ -1,6 +1,7 @@
-import { LaunchProps } from "@raycast/api";
-import { changeSpeed } from "./raycast/run";
-import { parseSpeed } from "./raycast/speed";
+import type { LaunchProps } from "@raycast/api";
+import { run } from "./raycast/run";
+import { describeSpeed, parseSpeed } from "./raycast/speed";
+import { treadmill } from "./raycast/treadmill";
 
 export default ({ arguments: { speed } }: LaunchProps<{ arguments: Arguments.Speed }>) =>
-  changeSpeed(() => ({ type: "setSpeed", speed: parseSpeed(speed) }));
+  run("Changing speed…", async () => describeSpeed(await treadmill({ type: "setSpeed", speed: parseSpeed(speed) })));

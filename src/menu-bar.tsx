@@ -1,5 +1,6 @@
 import { getPreferenceValues, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { ACTIONS } from "./actions";
 import { stayConnected } from "./raycast/stay-connected";
 import { peek } from "./raycast/treadmill";
 import { stepsToday } from "./raycast/today";
@@ -15,10 +16,9 @@ export default function Command() {
   return (
     <MenuBarExtra icon="icon.png" title={speed ? formatSpeed(speed) : undefined} isLoading={isLoading}>
       <MenuBarExtra.Item title={stepsToday()} />
-      <MenuBarExtra.Item title="Faster" onAction={launch("faster")} />
-      <MenuBarExtra.Item title="Slower" onAction={launch("slower")} />
-      <MenuBarExtra.Item title="Pause" onAction={launch("pause")} />
-      <MenuBarExtra.Item title="Stop" onAction={launch("stop")} />
+      {ACTIONS.filter(({ isAvailable }) => isAvailable({ moving: true, canStart: false })).map(({ command, title }) => (
+        <MenuBarExtra.Item key={command} title={title} onAction={launch(command)} />
+      ))}
       <MenuBarExtra.Item title="Open Treadmill" onAction={launch("treadmill")} />
     </MenuBarExtra>
   );

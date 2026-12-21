@@ -1,10 +1,16 @@
-import { LaunchProps } from "@raycast/api";
-import { treadmill } from "./raycast/treadmill";
-import { run } from "./raycast/run";
+import { Icon, type LaunchProps } from "@raycast/api";
+import { runAction, type TreadmillAction } from "./raycast/action";
 import { formatSpeed, parseSpeed } from "./raycast/speed";
 
+export const start: TreadmillAction = {
+  command: "start",
+  title: "Start",
+  icon: Icon.Play,
+  request: { type: "start" },
+  isAvailable: ({ canStart }) => canStart,
+  progress: "Starting the treadmill…",
+  done: ({ target }) => (target ? `Treadmill started, going to ${formatSpeed(target)}` : "Treadmill started"),
+};
+
 export default ({ arguments: { speed } }: LaunchProps<{ arguments: Arguments.Start }>) =>
-  run("Starting the treadmill…", async () => {
-    const { target } = await treadmill({ type: "start", speed: speed ? parseSpeed(speed) : undefined });
-    return target ? `Treadmill started, going to ${formatSpeed(target)}` : "Treadmill started";
-  });
+  runAction(start, () => ({ type: "start", speed: speed ? parseSpeed(speed) : undefined }));

@@ -1,9 +1,16 @@
-import { treadmill } from "./raycast/treadmill";
-import { run } from "./raycast/run";
+import { Icon } from "@raycast/api";
+import { runAction, type TreadmillAction } from "./raycast/action";
 import { stepsToday } from "./raycast/today";
 
-export default () =>
-  run("Pausing, or use the remote…", async () => {
-    await treadmill({ type: "pause" });
-    return `Treadmill paused, ${stepsToday()}`;
-  });
+export const pause: TreadmillAction = {
+  command: "pause",
+  title: "Pause",
+  icon: Icon.Pause,
+  shortcut: { modifiers: ["cmd", "shift"], key: "p" },
+  request: { type: "pause" },
+  isAvailable: ({ moving }) => moving,
+  progress: "Pausing, or use the remote…",
+  done: () => `Treadmill paused, ${stepsToday()}`,
+};
+
+export default () => runAction(pause);

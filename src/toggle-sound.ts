@@ -1,8 +1,15 @@
-import { treadmill } from "./raycast/treadmill";
-import { run } from "./raycast/run";
+import { Icon } from "@raycast/api";
+import { runAction, type TreadmillAction } from "./raycast/action";
 
-export default () =>
-  run("Switching the sound…", async () => {
-    const { sound } = await treadmill({ type: "toggleSound" });
-    return `Treadmill sound ${sound ? "on" : "off"}`;
-  });
+export const toggleSound: TreadmillAction = {
+  command: "toggle-sound",
+  title: "Toggle Sound",
+  icon: Icon.SpeakerOn,
+  shortcut: { modifiers: ["cmd", "shift"], key: "m" },
+  request: { type: "toggleSound" },
+  isAvailable: ({ canStart }) => canStart,
+  progress: "Switching the sound…",
+  done: ({ sound }) => `Treadmill sound ${sound ? "on" : "off"}`,
+};
+
+export default () => runAction(toggleSound);

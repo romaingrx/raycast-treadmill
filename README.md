@@ -64,8 +64,14 @@ The Bluetooth side knows nothing about Raycast, and the Raycast side knows nothi
 | `src/protocol/` | The typed messages between the two sides, sent as JSON over a Unix socket |
 | `src/service/`  | A background process that holds the Bluetooth connection                  |
 
-In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `record.ts` keeps the walks, and `health.ts` hands them to the iPhone. `kingsmith/` covers what KingSmith pads do their own way.
+In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests with `actions.ts`. `record.ts` keeps the walks, and `health.ts` hands them to the iPhone. `kingsmith/` covers what KingSmith pads do their own way.
 
 [ftms-treadmill](https://www.npmjs.com/package/ftms-treadmill) speaks FTMS and raises the speed in small steps. [noble](https://www.npmjs.com/package/@stoprocent/noble) gives it the Bluetooth of the Mac.
+
+To add an action to the window, the menu bar and the commands:
+
+1. Describe it as a `TreadmillAction` in a file of its own, such as `src/pause.ts`.
+2. Add it to the list in `src/actions.ts`, and as a command to `package.json`, which Raycast needs.
+3. Only if the service cannot do it yet, add its request to `src/protocol/messages.ts`, and what it does to `src/service/actions.ts`. The types check that no request is without an action.
 
 `npm test` runs the service against a simulated pad that refuses commands and drops connections. Thanks to [walkingpad-controller](https://github.com/mcdax/walkingpad-controller) for its notes on KingSmith pads.
