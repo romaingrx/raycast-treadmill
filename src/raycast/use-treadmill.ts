@@ -3,6 +3,7 @@ import { showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import type { Request, Snapshot } from "../protocol/messages";
 import { treadmill } from "./treadmill";
+import { withWakeHint } from "./wake-hint";
 
 export type Connection =
   { status: "connecting" } | { status: "connected"; snapshot: Snapshot } | { status: "failed"; message: string };
@@ -35,7 +36,7 @@ export function useTreadmill() {
     setPending((count) => count + 1);
     const toast = await showToast({ style: Toast.Style.Animated, title });
     try {
-      setConnection({ status: "connected", snapshot: await treadmill(request) });
+      setConnection({ status: "connected", snapshot: await withWakeHint(toast, treadmill(request)) });
       await toast.hide();
     } catch (error) {
       await showFailureToast(error, { title: "Treadmill" });

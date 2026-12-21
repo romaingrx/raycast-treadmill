@@ -44,7 +44,7 @@ export class NobleAdapter implements GattAdapter {
       noble.removeListener("discover", onDiscover);
       await noble.stopScanningAsync();
     }
-    if (!found) throw new Error("No treadmill found. Is it on, and is its phone app closed?");
+    if (!found) throw new Error("No treadmill found. If it is asleep, press its remote");
     return found;
   }
 

@@ -31,6 +31,10 @@ Stop `npm run dev` when the commands show in Raycast: they stay installed. Close
 | Set up Apple Health                  | Logs your walks on the iPhone, see below                      |
 | Treadmill in Menu Bar                | Shows the speed, and can keep the treadmill connected         |
 
+## When the treadmill sleeps
+
+A WalkingPad turns its Bluetooth off about 20 minutes after a pause, and only its remote or its power button wakes it. Raycast then connects by itself while the **Treadmill** window is open, or within about a minute with **Keep Connected** in the settings of the menu bar command. Your steps and your speed are kept.
+
 ## Apple Health
 
 You need iCloud Drive, and iCloud sync in the Shortcuts app on both devices.

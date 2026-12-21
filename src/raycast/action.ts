@@ -2,6 +2,7 @@ import type { Action, Image } from "@raycast/api";
 import type { Request, Snapshot } from "../protocol/messages";
 import { run } from "./run";
 import { treadmill } from "./treadmill";
+import { withWakeHint } from "./wake-hint";
 
 /** What the belt does, as far as it matters for what someone can do. */
 export interface BeltState {
@@ -28,4 +29,4 @@ export interface TreadmillAction {
 export const runAction = (
   { progress, done, request }: TreadmillAction,
   typed: () => Request = () => request,
-): Promise<void> => run(progress, async () => done(await treadmill(typed())));
+): Promise<void> => run(progress, async (toast) => done(await withWakeHint(toast, treadmill(typed()))));

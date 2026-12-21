@@ -6,6 +6,7 @@ import { statistics } from "./raycast/statistics";
 import { stepsToday, today } from "./raycast/today";
 import { formatSpeed, parseSpeeds } from "./raycast/speed";
 import { useTreadmill } from "./raycast/use-treadmill";
+import { WAKE_HINT } from "./raycast/wake-hint";
 
 type Send = ReturnType<typeof useTreadmill>["send"];
 
@@ -23,7 +24,7 @@ export default function Command() {
           <List.EmptyView
             icon={Icon.Bluetooth}
             title="Connecting to the treadmill…"
-            description={`This can take 10 seconds. ${stepsToday()}.`}
+            description={`${WAKE_HINT} This connects once it is awake. ${stepsToday()}.`}
             actions={stopOnly}
           />
         </List>
