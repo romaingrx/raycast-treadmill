@@ -79,10 +79,20 @@
       "mode": "no-view"
     },
     {
-      "name": "days",
-      "title": "Treadmill Days",
-      "description": "See the steps, distance, time and energy of each day, export them, and reset today",
-      "mode": "view"
+      "name": "history",
+      "title": "Show Walking History",
+      "description": "See the walks of each day and your steps against a goal, export them, and reset today",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "goal",
+          "type": "textfield",
+          "title": "Steps per Day",
+          "description": "The goal that the chart shows",
+          "default": "10000",
+          "required": false
+        }
+      ]
     },
     {
       "name": "health",

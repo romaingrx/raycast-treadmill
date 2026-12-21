@@ -19,18 +19,18 @@ Stop `npm run dev` when the commands show in Raycast: they stay installed. On fi
 
 ## Commands
 
-| Command                   | What it does                                                            |
-| ------------------------- | ----------------------------------------------------------------------- |
-| Treadmill                 | Live stats, start, stop and speed presets                               |
-| Start Treadmill           | Starts the belt, at a speed if you give one                             |
-| Pause Treadmill           | Stops the belt, and a start on the same day goes back to its speed      |
-| Stop Treadmill            | Stops the belt                                                          |
-| Treadmill Faster / Slower | Changes the speed by 0.5 km/h                                           |
-| Set Treadmill Speed       | Sets the speed of the running belt                                      |
-| Toggle Treadmill Sound    | Turns the beeps of a KingSmith pad on or off                            |
-| Treadmill Days            | Shows the totals of each day, copies all walks as CSV, and resets today |
-| Set up Apple Health       | Adds the shortcut that logs your walks on the iPhone                    |
-| Treadmill in Menu Bar     | Shows the speed while you walk                                          |
+| Command                   | What it does                                                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Treadmill                 | Live stats, start, stop and speed presets                                                                  |
+| Start Treadmill           | Starts the belt, at a speed if you give one                                                                |
+| Pause Treadmill           | Stops the belt, and a start on the same day goes back to its speed                                         |
+| Stop Treadmill            | Stops the belt                                                                                             |
+| Treadmill Faster / Slower | Changes the speed by 0.5 km/h                                                                              |
+| Set Treadmill Speed       | Sets the speed of the running belt                                                                         |
+| Toggle Treadmill Sound    | Turns the beeps of a KingSmith pad on or off                                                               |
+| Show Walking History      | Shows your steps against a daily goal and the walks of each day, copies all walks as CSV, and resets today |
+| Set up Apple Health       | Adds the shortcut that logs your walks on the iPhone                                                       |
+| Treadmill in Menu Bar     | Shows the speed while you walk                                                                             |
 
 Give the ones you use most a hotkey in Raycast's settings.
 
