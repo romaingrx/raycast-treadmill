@@ -1,58 +1,98 @@
+// The parts of the Fitness Machine Service (FTMS) that a treadmill needs:
+// bytes in, typed values out. All numbers are little-endian.
 import Foundation
 
-/// One Treadmill Data notification (characteristic 0x2ACD).
+extension Data {
+  fileprivate func uint16(at offset: Int) -> Int {
+    Int(self[startIndex + offset]) | Int(self[startIndex + offset + 1]) << 8
+  }
+}
+
+/// One Treadmill Data notification.
 struct Reading: Encodable, Equatable {
-  var speed = 0.0  // km/h
-  var metres = 0
-  var kcal = 0
-  var seconds = 0
-  var steps = 0
+  /// In km/h.
+  let speed: Double
+  private(set) var metres = 0
+  private(set) var kcal = 0
+  private(set) var seconds = 0
+  private(set) var steps = 0
+
+  /// The optional fields, in the order of their flag bits and of their bytes.
+  private static let fields: [(size: Int, read: ((inout Reading, Data, Int) -> Void)?)] = [
+    (2, nil),  // Average speed
+    (3, { $0.metres = $1.uint16(at: $2) | Int($1[$1.startIndex + $2 + 2]) << 16 }),
+    (4, nil),  // Inclination
+    (4, nil),  // Elevation
+    (1, nil),  // Pace
+    (1, nil),  // Average pace
+    (5, { $0.kcal = $1.uint16(at: $2) == 0xFFFF ? 0 : $1.uint16(at: $2) }),  // 0xFFFF: not available
+    (1, nil),  // Heart rate
+    (1, nil),  // Metabolic equivalent
+    (2, { $0.seconds = $1.uint16(at: $2) }),
+    (2, nil),  // Remaining time
+    (4, nil),  // Force and power
+    (3, { $0.steps = $1.uint16(at: $2) }),  // KingSmith only: reserved in the standard
+  ]
 
   init?(_ data: Data) {
-    let b = [UInt8](data)
-    guard b.count >= 4 else { return nil }
-    let flags = Int(b[0]) | Int(b[1]) << 8
-    // Bit 0 set means "more data follows" and that this packet has no speed.
+    guard data.count >= 4 else { return nil }
+    let flags = data.uint16(at: 0)
+    // Bit 0 marks a packet that has no speed, with more data to follow.
     guard flags & 1 == 0 else { return nil }
-    speed = Double(Int(b[2]) | Int(b[3]) << 8) / 100
+    speed = Double(data.uint16(at: 2)) / 100
 
-    // Then one field per flag, in bit order. Bit 13 is KingSmith's step
-    // counter: it is reserved in the standard, so other pads leave it at zero.
-    let sizes = [1: 2, 2: 3, 3: 4, 4: 4, 5: 1, 6: 1, 7: 5, 8: 1, 9: 1, 10: 2, 11: 2, 12: 3, 13: 3]
-    var at = 4
-    for bit in 1...13 where flags & (1 << bit) != 0 {
-      let size = sizes[bit]!
-      guard at + size <= b.count else { return }
-      let u16 = size >= 2 ? Int(b[at]) | Int(b[at + 1]) << 8 : 0
-      switch bit {
-      case 2: metres = u16 | Int(b[at + 2]) << 16
-      case 7: kcal = u16 == 0xFFFF ? 0 : u16
-      case 10: seconds = u16
-      case 13: steps = u16
-      default: break
-      }
-      at += size
+    var offset = 4
+    for (index, field) in Self.fields.enumerated() where flags & (1 << (index + 1)) != 0 {
+      guard offset + field.size <= data.count else { return }
+      field.read?(&self, data, offset)
+      offset += field.size
     }
   }
 }
 
-/// Supported Speed Range (characteristic 0x2AD4), in km/h.
+/// The Supported Speed Range, in km/h.
 func speedRange(_ data: Data) -> ClosedRange<Double>? {
-  let b = [UInt8](data)
-  guard b.count >= 4 else { return nil }
-  let low = Double(Int(b[0]) | Int(b[1]) << 8) / 100
-  let high = Double(Int(b[2]) | Int(b[3]) << 8) / 100
+  guard data.count >= 4 else { return nil }
+  let (low, high) = (Double(data.uint16(at: 0)) / 100, Double(data.uint16(at: 2)) / 100)
   return low <= high ? low...high : nil
 }
 
-/// Control point (characteristic 0x2AD9) commands.
-enum Command {
-  static let requestControl: [UInt8] = [0x00]
-  static let start: [UInt8] = [0x07]
-  static let stop: [UInt8] = [0x08, 0x01]
-  static let pause: [UInt8] = [0x08, 0x02]
-  static func speed(_ kmh: Double) -> [UInt8] {
-    let raw = UInt16((kmh * 100).rounded())
-    return [0x02, UInt8(raw & 0xFF), UInt8(raw >> 8)]
+/// Whether the advertised machine is a treadmill: bikes and rowers use this
+/// service too. The first byte holds flags, the next two the machine types.
+func isTreadmill(_ serviceData: Data) -> Bool {
+  serviceData.count < 3 || serviceData.uint16(at: 1) & 1 == 1
+}
+
+enum ControlCommand {
+  case requestControl
+  case setSpeed(Double)
+  case start
+  case stop
+  case pause
+
+  var data: Data {
+    switch self {
+    case .requestControl: Data([0x00])
+    case .setSpeed(let kmh):
+      withUnsafeBytes(of: UInt16((kmh * 100).rounded()).littleEndian) { Data([0x02]) + $0 }
+    case .start: Data([0x07])
+    case .stop: Data([0x08, 0x01])
+    case .pause: Data([0x08, 0x02])
+    }
+  }
+
+  var opcode: UInt8 { data[0] }
+}
+
+/// The treadmill's answer to a control command.
+struct ControlReply {
+  let opcode: UInt8
+  let succeeded: Bool
+
+  init?(_ data: Data) {
+    let bytes = [UInt8](data)
+    guard bytes.count >= 3, bytes[0] == 0x80 else { return nil }
+    opcode = bytes[1]
+    succeeded = bytes[2] == 1
   }
 }

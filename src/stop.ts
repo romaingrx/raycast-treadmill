@@ -1,4 +1,5 @@
-import { run, treadmill } from "./helper";
+import { treadmill } from "./lib/client";
+import { run } from "./lib/run";
 
 export default () =>
   run("Stopping the treadmill…", async () => {

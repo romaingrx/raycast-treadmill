@@ -82,6 +82,13 @@
       "description": "Speeds in km/h, separated by spaces",
       "default": "2 3 4 5",
       "required": false
+    },
+    {
+      "name": "name",
+      "type": "textfield",
+      "title": "Bluetooth Name",
+      "description": "Only control the treadmill with this name, such as KS-AP-ZF3. Leave empty to use the first one found.",
+      "required": false
     }
   ],
   "dependencies": {
@@ -98,7 +105,7 @@
   },
   "scripts": {
     "helper": "swiftc -O -target \"$(uname -m)-apple-macosx14.0\" helper/*.swift -o assets/treadmill",
-    "test": "swiftc -target \"$(uname -m)-apple-macosx14.0\" helper/FTMS.swift test/main.swift -o /tmp/treadmill-test-$$ && /tmp/treadmill-test-$$",
+    "test": "swiftc -target \"$(uname -m)-apple-macosx14.0\" helper/FTMS.swift helper/Treadmill.swift helper/Controller.swift test/*.swift -o /tmp/treadmill-test-$$ && /tmp/treadmill-test-$$",
     "build": "npm run helper && ray build",
     "dev": "npm run helper && ray develop",
     "lint": "ray lint",

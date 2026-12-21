@@ -1,129 +1,86 @@
-import { useEffect, useState } from "react";
-import { Action, ActionPanel, getPreferenceValues, Icon, List, showToast, Toast } from "@raycast/api";
-import { kmh, State, treadmill } from "./helper";
+import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
+import { Snapshot } from "./lib/client";
+import { formatSpeed, parseSpeeds } from "./lib/speed";
+import { useTreadmill } from "./lib/use-treadmill";
 
-const duration = (seconds: number) =>
-  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
+type Send = ReturnType<typeof useTreadmill>["send"];
 
 export default function Command() {
-  const [state, setState] = useState<State>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let open = true;
-    (async () => {
-      while (open) {
-        try {
-          const next = await treadmill("status");
-          if (open) {
-            setState(next);
-            setError(undefined);
-          }
-        } catch (e) {
-          if (open) {
-            setState(undefined);
-            setError((e as Error).message);
-          }
-        }
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-    })();
-    return () => {
-      open = false;
-    };
-  }, []);
-
-  async function send(line: string, title: string) {
-    const toast = await showToast({ style: Toast.Style.Animated, title });
-    try {
-      setState(await treadmill(line));
-      await toast.hide();
-    } catch (e) {
-      toast.style = Toast.Style.Failure;
-      toast.title = (e as Error).message;
-    }
+  const { connection, busy, send } = useTreadmill();
+  const stopOnly = (
+    <ActionPanel>
+      <StopAction send={send} />
+    </ActionPanel>
+  );
+  switch (connection.status) {
+    case "connecting":
+      return (
+        <List isLoading>
+          <List.EmptyView
+            icon={Icon.Bluetooth}
+            title="Connecting to the treadmill…"
+            description="This can take 10 seconds"
+            actions={stopOnly}
+          />
+        </List>
+      );
+    case "failed":
+      return (
+        <List>
+          <List.EmptyView
+            icon={Icon.Warning}
+            title={connection.message}
+            description="Trying again…"
+            actions={stopOnly}
+          />
+        </List>
+      );
+    case "connected":
+      return <Controls snapshot={connection.snapshot} busy={busy} send={send} />;
   }
+}
 
-  const reading = state?.reading;
-  if (!reading) {
-    return (
-      <List isLoading={!error}>
-        <List.EmptyView
-          icon={error ? Icon.Warning : Icon.Bluetooth}
-          title={error ?? "Connecting to the treadmill…"}
-          description={error ? "Trying again…" : "This can take 10 seconds"}
-        />
-      </List>
-    );
-  }
-
+function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean; send: Send }) {
+  const { name, reading } = snapshot;
   const moving = reading.speed > 0;
-  const { minSpeed = 1, maxSpeed = 6 } = state;
-  const presets = (getPreferenceValues<Preferences>().presets ?? "")
-    .split(/\s+/)
-    .map((text) => Number(text.replace(",", ".")))
-    .filter((speed) => speed >= minSpeed && speed <= maxSpeed);
-
-  const toggle = moving ? (
-    <Action title="Stop" icon={Icon.Stop} onAction={() => send("stop", "Stopping…")} />
-  ) : (
-    <Action title="Start" icon={Icon.Play} onAction={() => send("start", "Starting…")} />
-  );
-  const steps = moving && (
-    <>
-      <Action
-        title="Faster"
-        icon={Icon.ChevronUp}
-        shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-        onAction={() => send("faster", "Going faster…")}
-      />
-      <Action
-        title="Slower"
-        icon={Icon.ChevronDown}
-        shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-        onAction={() => send("slower", "Slowing down…")}
-      />
-    </>
-  );
-
+  // While a start or a stop is under way, Enter must never start the belt.
+  const canStart = !moving && !busy;
   return (
     <List>
-      <List.Section title={state.name}>
+      <List.Section title={name}>
         <List.Item
           icon={moving ? Icon.Stop : Icon.Play}
-          title={moving ? kmh(reading.speed) : "Stopped"}
-          subtitle={moving ? "Press ↵ to stop" : "Press ↵ to start"}
-          accessories={[
-            { text: duration(reading.seconds), icon: Icon.Clock, tooltip: "Time" },
-            { text: `${(reading.metres / 1000).toFixed(2)} km`, icon: Icon.Map, tooltip: "Distance" },
-            ...(reading.steps ? [{ text: `${reading.steps}`, icon: Icon.Footprints, tooltip: "Steps" }] : []),
-            { text: `${reading.kcal} kcal`, icon: Icon.Bolt, tooltip: "Energy" },
-          ]}
+          title={moving ? formatSpeed(reading.speed) : "Stopped"}
+          subtitle={canStart ? "Press ↵ to start" : "Press ↵ to stop"}
+          accessories={statistics(reading)}
           actions={
             <ActionPanel>
-              {toggle}
-              {steps}
+              {canStart && <StartAction send={send} />}
+              <StopAction send={send} />
+              {moving && <StepActions send={send} />}
             </ActionPanel>
           }
         />
       </List.Section>
       <List.Section title="Presets">
-        {presets.map((speed) => (
+        {presets(snapshot).map((speed) => (
           <List.Item
             key={speed}
             icon={Icon.Gauge}
-            title={kmh(speed)}
+            title={formatSpeed(speed)}
             actions={
               <ActionPanel>
-                <Action
-                  title={moving ? `Go to ${kmh(speed)}` : `Start at ${kmh(speed)}`}
-                  icon={Icon.Gauge}
-                  onAction={() => send(`${moving ? "speed" : "start"} ${speed}`, `Going to ${kmh(speed)}…`)}
-                />
-                {moving && toggle}
-                {steps}
+                {(moving || canStart) && (
+                  <Action
+                    title={`${moving ? "Go to" : "Start at"} ${formatSpeed(speed)}`}
+                    icon={Icon.Gauge}
+                    onAction={() =>
+                      send(moving ? `speed ${speed}` : `start ${speed}`, `Going to ${formatSpeed(speed)}…`)
+                    }
+                  />
+                )}
+                <StopAction send={send} />
+                {moving && <StepActions send={send} />}
               </ActionPanel>
             }
           />
@@ -131,4 +88,54 @@ export default function Command() {
       </List.Section>
     </List>
   );
+}
+
+const StartAction = ({ send }: { send: Send }) => (
+  <Action title="Start" icon={Icon.Play} onAction={() => send("start", "Starting…")} />
+);
+
+const StopAction = ({ send }: { send: Send }) => (
+  <Action
+    title="Stop"
+    icon={Icon.Stop}
+    shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
+    onAction={() => send("stop", "Stopping…")}
+  />
+);
+
+const StepActions = ({ send }: { send: Send }) => (
+  <>
+    <Action
+      title="Faster"
+      icon={Icon.ChevronUp}
+      shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
+      onAction={() => send("faster", "Going faster…")}
+    />
+    <Action
+      title="Slower"
+      icon={Icon.ChevronDown}
+      shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
+      onAction={() => send("slower", "Slowing down…")}
+    />
+  </>
+);
+
+function statistics({ seconds, metres, steps, kcal }: Snapshot["reading"]): List.Item.Accessory[] {
+  return [
+    { text: formatDuration(seconds), icon: Icon.Clock, tooltip: "Time" },
+    { text: `${(metres / 1000).toFixed(2)} km`, icon: Icon.Map, tooltip: "Distance" },
+    // Only some treadmills count steps.
+    ...(steps > 0 ? [{ text: `${steps}`, icon: Icon.Footprints, tooltip: "Steps" }] : []),
+    { text: `${kcal} kcal`, icon: Icon.Bolt, tooltip: "Energy" },
+  ];
+}
+
+function presets({ minSpeed, maxSpeed }: Snapshot): number[] {
+  const { presets = "" } = getPreferenceValues<Preferences>();
+  return parseSpeeds(presets).filter((speed) => speed >= minSpeed && speed <= maxSpeed);
+}
+
+function formatDuration(seconds: number): string {
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  return parts.map((part) => String(part).padStart(2, "0")).join(":");
 }

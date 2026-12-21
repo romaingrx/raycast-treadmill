@@ -23,5 +23,15 @@ check(moving.steps == 1000, "steps")
 check(reading([0x84, 0x24, 0xFA, 0, 0x70])?.speed == 2.5, "a short packet keeps its speed")
 check(reading([0x01, 0x00, 0, 0]) == nil, "a packet without speed is skipped")
 check(speedRange(Data([0x64, 0, 0x58, 0x02, 0x0A, 0])) == 1.0...6.0, "range")
-check(Command.speed(4) == [0x02, 0x90, 0x01], "speed command")
-print("ok")
+check(ControlCommand.setSpeed(4).data == Data([0x02, 0x90, 0x01]), "speed command")
+check(ControlReply(Data([0x80, 0x08, 0x04]))?.succeeded == false, "a refused stop")
+check(isTreadmill(Data([0x01, 0x01, 0x00])) && !isTreadmill(Data([0x01, 0x20, 0x00])), "a bike is not a treadmill")
+
+check(Request("start") == .start(at: nil) && Request("start 2.5") == .start(at: 2.5), "start")
+check(Request("speed") == nil && Request("speed fast") == nil && Request("start 2 3") == nil, "bad requests")
+Task { @MainActor in
+  await testBelt()
+  print("ok")
+  exit(0)
+}
+RunLoop.main.run()

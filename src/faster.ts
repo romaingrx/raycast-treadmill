@@ -1,3 +1,3 @@
-import { kmh, run, treadmill } from "./helper";
+import { changeSpeed } from "./lib/run";
 
-export default () => run("Changing speed…", async () => `Treadmill at ${kmh((await treadmill("faster")).target ?? 0)}`);
+export default () => changeSpeed(() => "faster");
