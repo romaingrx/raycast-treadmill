@@ -299,17 +299,12 @@
 					<dict>
 						<key>Magnitude</key>
 						<dict>
-							<key>Value</key>
-							<dict>
-								<key>OutputName</key>
-								<string>kcal</string>
-								<key>OutputUUID</key>
-								<string>6253CB88-500E-56FC-B361-7D3C1E51F095</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-							<key>WFSerializationType</key>
-							<string>WFTextTokenAttachment</string>
+							<key>OutputName</key>
+							<string>kcal</string>
+							<key>OutputUUID</key>
+							<string>6253CB88-500E-56FC-B361-7D3C1E51F095</string>
+							<key>Type</key>
+							<string>ActionOutput</string>
 						</dict>
 						<key>Unit</key>
 						<string>kcal</string>
@@ -321,15 +316,23 @@
 				<dict>
 					<key>Value</key>
 					<dict>
-						<key>OutputName</key>
-						<string>Dates</string>
-						<key>OutputUUID</key>
-						<string>5B5D12D1-0DF9-5C43-A949-92AAD112E1E1</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
+						<key>attachmentsByRange</key>
+						<dict>
+							<key>{0, 1}</key>
+							<dict>
+								<key>OutputName</key>
+								<string>Dates</string>
+								<key>OutputUUID</key>
+								<string>5B5D12D1-0DF9-5C43-A949-92AAD112E1E1</string>
+								<key>Type</key>
+								<string>ActionOutput</string>
+							</dict>
+						</dict>
+						<key>string</key>
+						<string>￼</string>
 					</dict>
 					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
+					<string>WFTextTokenString</string>
 				</dict>
 				<key>WFWorkoutDistanceQuantity</key>
 				<dict>
@@ -337,17 +340,12 @@
 					<dict>
 						<key>Magnitude</key>
 						<dict>
-							<key>Value</key>
-							<dict>
-								<key>OutputName</key>
-								<string>km</string>
-								<key>OutputUUID</key>
-								<string>AE6525FB-E2C6-5186-B3A3-3B9024508E56</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-							<key>WFSerializationType</key>
-							<string>WFTextTokenAttachment</string>
+							<key>OutputName</key>
+							<string>km</string>
+							<key>OutputUUID</key>
+							<string>AE6525FB-E2C6-5186-B3A3-3B9024508E56</string>
+							<key>Type</key>
+							<string>ActionOutput</string>
 						</dict>
 						<key>Unit</key>
 						<string>km</string>
@@ -361,17 +359,12 @@
 					<dict>
 						<key>Magnitude</key>
 						<dict>
-							<key>Value</key>
-							<dict>
-								<key>OutputName</key>
-								<string>minutes</string>
-								<key>OutputUUID</key>
-								<string>345195A1-64C2-5E43-B701-A544C5982D3C</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-							<key>WFSerializationType</key>
-							<string>WFTextTokenAttachment</string>
+							<key>OutputName</key>
+							<string>minutes</string>
+							<key>OutputUUID</key>
+							<string>345195A1-64C2-5E43-B701-A544C5982D3C</string>
+							<key>Type</key>
+							<string>ActionOutput</string>
 						</dict>
 						<key>Unit</key>
 						<string>min</string>
@@ -394,15 +387,23 @@
 				<dict>
 					<key>Value</key>
 					<dict>
-						<key>OutputName</key>
-						<string>Dates</string>
-						<key>OutputUUID</key>
-						<string>5B5D12D1-0DF9-5C43-A949-92AAD112E1E1</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
+						<key>attachmentsByRange</key>
+						<dict>
+							<key>{0, 1}</key>
+							<dict>
+								<key>OutputName</key>
+								<string>Dates</string>
+								<key>OutputUUID</key>
+								<string>5B5D12D1-0DF9-5C43-A949-92AAD112E1E1</string>
+								<key>Type</key>
+								<string>ActionOutput</string>
+							</dict>
+						</dict>
+						<key>string</key>
+						<string>￼</string>
 					</dict>
 					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
+					<string>WFTextTokenString</string>
 				</dict>
 				<key>WFQuantitySampleQuantity</key>
 				<dict>
@@ -410,17 +411,12 @@
 					<dict>
 						<key>Magnitude</key>
 						<dict>
-							<key>Value</key>
-							<dict>
-								<key>OutputName</key>
-								<string>steps</string>
-								<key>OutputUUID</key>
-								<string>5812D5A2-0999-54F4-A502-57F843171DE5</string>
-								<key>Type</key>
-								<string>ActionOutput</string>
-							</dict>
-							<key>WFSerializationType</key>
-							<string>WFTextTokenAttachment</string>
+							<key>OutputName</key>
+							<string>steps</string>
+							<key>OutputUUID</key>
+							<string>5812D5A2-0999-54F4-A502-57F843171DE5</string>
+							<key>Type</key>
+							<string>ActionOutput</string>
 						</dict>
 						<key>Unit</key>
 						<string>count</string>
@@ -434,15 +430,23 @@
 				<dict>
 					<key>Value</key>
 					<dict>
-						<key>OutputName</key>
-						<string>Dates</string>
-						<key>OutputUUID</key>
-						<string>7C4FB5C2-F747-531B-B546-E683AA883876</string>
-						<key>Type</key>
-						<string>ActionOutput</string>
+						<key>attachmentsByRange</key>
+						<dict>
+							<key>{0, 1}</key>
+							<dict>
+								<key>OutputName</key>
+								<string>Dates</string>
+								<key>OutputUUID</key>
+								<string>7C4FB5C2-F747-531B-B546-E683AA883876</string>
+								<key>Type</key>
+								<string>ActionOutput</string>
+							</dict>
+						</dict>
+						<key>string</key>
+						<string>￼</string>
 					</dict>
 					<key>WFSerializationType</key>
-					<string>WFTextTokenAttachment</string>
+					<string>WFTextTokenString</string>
 				</dict>
 			</dict>
 		</dict>
@@ -488,7 +492,7 @@
 	<key>WFWorkflowIcon</key>
 	<dict>
 		<key>WFWorkflowIconGlyphNumber</key>
-		<integer>59448</integer>
+		<integer>61440</integer>
 		<key>WFWorkflowIconStartColor</key>
 		<integer>4292093695</integer>
 	</dict>
