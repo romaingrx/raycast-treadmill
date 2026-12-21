@@ -1,7 +1,7 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
-import type { Snapshot } from "./shared/protocol";
-import { formatSpeed, parseSpeeds, STEP } from "./lib/speed";
-import { useTreadmill } from "./lib/use-treadmill";
+import type { Snapshot } from "./protocol/messages";
+import { formatSpeed, parseSpeeds, STEP } from "./raycast/speed";
+import { useTreadmill } from "./raycast/use-treadmill";
 
 type Send = ReturnType<typeof useTreadmill>["send"];
 

@@ -36,15 +36,21 @@ Give the ones you use most a hotkey in Raycast's settings.
 - **Keep the remote or the safety key at hand.** Bluetooth can drop, and this is not a safety control.
 - It uses the first treadmill it finds. Where there can be more than one, set yours in the extension's **Bluetooth Name** setting.
 - A treadmill takes one connection at a time. Close its phone app first.
-- The first command takes a few seconds to connect. A small helper then keeps the connection, and leaves two minutes after the belt has stopped.
+- The first command takes a few seconds to connect. A small service then keeps the connection, and leaves two minutes after the belt has stopped.
 
 ## How it works
 
-The Raycast commands in `src/` talk to a small helper, `src/helper/`, that holds the Bluetooth connection. They exchange JSON over a Unix socket, as described in `src/shared/protocol.ts`.
+The Bluetooth side knows nothing about Raycast, and the Raycast side knows nothing about Bluetooth. A lint rule keeps it that way.
 
-- [ftms-treadmill](https://www.npmjs.com/package/ftms-treadmill) speaks FTMS and raises the speed in small steps.
-- [noble](https://www.npmjs.com/package/@stoprocent/noble) gives it the Bluetooth of the Mac.
-- `kingsmith.ts` covers what KingSmith pads do their own way, such as counting steps and refusing a speed before the belt moves.
-- `controller.ts` makes sure that a stop holds: it tries until the belt stands still, also when the pad refuses at first.
+| Folder          | What it does                                                              |
+| --------------- | ------------------------------------------------------------------------- |
+| `src/*.ts(x)`   | One file for each Raycast command                                         |
+| `src/raycast/`  | What the commands share: messages on screen, and starting the service     |
+| `src/protocol/` | The typed messages between the two sides, sent as JSON over a Unix socket |
+| `src/service/`  | A background process that holds the Bluetooth connection                  |
 
-`npm test` checks this against a simulated pad that refuses commands and drops connections. Thanks to [walkingpad-controller](https://github.com/mcdax/walkingpad-controller) for its notes on KingSmith pads.
+In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `kingsmith/` covers what KingSmith pads do their own way.
+
+[ftms-treadmill](https://www.npmjs.com/package/ftms-treadmill) speaks FTMS and raises the speed in small steps. [noble](https://www.npmjs.com/package/@stoprocent/noble) gives it the Bluetooth of the Mac.
+
+`npm test` runs the service against a simulated pad that refuses commands and drops connections. Thanks to [walkingpad-controller](https://github.com/mcdax/walkingpad-controller) for its notes on KingSmith pads.

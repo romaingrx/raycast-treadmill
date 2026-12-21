@@ -1,9 +1,9 @@
 // Keeps the Bluetooth connection between commands, so that they take effect at
-// once. Usage: node helper.js [<Bluetooth name>]
+// once. Usage: node service.js [<Bluetooth name>]
 import { setTimeout as sleep } from "node:timers/promises";
-import { Request, type Response, SOCKET_PATH } from "../shared/protocol";
+import { Request, type Response, SOCKET_PATH } from "../protocol/messages";
 import { Controller } from "./controller";
-import { NobleAdapter } from "./noble-adapter";
+import { NobleAdapter } from "./bluetooth/noble-adapter";
 import { serve } from "./server";
 
 // A treadmill takes one connection at a time, and its phone app may want it.
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
     await sleep(1000);
     if (controller.moving) lastActive = performance.now();
   }
-  server.close(); // Also removes the socket, so the next command starts a new helper.
+  server.close(); // Also removes the socket, so the next command starts a new service.
   await controller.disconnect();
 }
 

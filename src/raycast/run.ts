@@ -1,7 +1,7 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import type { Request } from "../shared/protocol";
-import { treadmill } from "./client";
+import type { Request } from "../protocol/messages";
+import { treadmill } from "./treadmill";
 import { formatSpeed } from "./speed";
 
 /** Runs a command that has no window, and says how it went. */

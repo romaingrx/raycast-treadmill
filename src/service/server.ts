@@ -8,11 +8,11 @@ const MAX_LINE_MS = 5000;
 /** From fcntl.h on macOS. Node passes it on, but does not name it. */
 const O_EXLOCK = 0x20;
 
-/** Serves one line per connection. Undefined when another helper already does. */
+/** Serves one line per connection. Undefined when another service already does. */
 export async function serve(path: string, answer: (line: string) => Promise<string>): Promise<Server | undefined> {
   process.umask(0o177); // Only this user may move the belt.
   if (!lock(`${path}.lock`)) return undefined;
-  await rm(path, { force: true }); // Left behind by a helper that crashed.
+  await rm(path, { force: true }); // Left behind by a service that crashed.
   const server = createServer((socket) => void respond(socket, answer));
   server.listen(path);
   await once(server, "listening");

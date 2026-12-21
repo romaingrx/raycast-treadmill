@@ -1,11 +1,11 @@
-// What the Raycast commands and the helper say to each other: one JSON request
+// What the Raycast commands and the service say to each other: one JSON request
 // per connection, one JSON response back. All speeds are in km/h.
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 
 export const Request = z.discriminatedUnion("type", [
-  /** The state, without connecting or keeping the helper alive. */
+  /** The state, without connecting or keeping the service alive. */
   z.object({ type: z.literal("peek") }),
   z.object({ type: z.literal("status") }),
   /** At the lowest speed, unless given one. */

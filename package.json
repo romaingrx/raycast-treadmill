@@ -115,10 +115,10 @@
     "vitest": "^5.1.2"
   },
   "scripts": {
-    "helper": "rm -rf assets/helper && esbuild src/helper/main.ts --bundle --platform=node --target=node22 --outfile=assets/helper/helper.js --alias:node-gyp-build=./src/helper/noble-binding.cjs --loader:.node=copy --external:@stoprocent/bluetooth-hci-socket --external:dbus-next --log-level=warning",
-    "build": "npm run helper && ray build",
-    "dev": "npm run helper && ray develop",
-    "test": "npm run helper && vitest run",
+    "service": "rm -rf assets/service && esbuild src/service/main.ts --bundle --platform=node --target=node22 --outfile=assets/service/service.js --alias:node-gyp-build=./src/service/bluetooth/noble-binding.cjs --loader:.node=copy --external:@stoprocent/bluetooth-hci-socket --external:dbus-next --log-level=warning",
+    "build": "npm run service && ray build",
+    "dev": "npm run service && ray develop",
+    "test": "npm run service && vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix"

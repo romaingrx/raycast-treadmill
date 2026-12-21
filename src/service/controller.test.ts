@@ -2,8 +2,8 @@ import { CH, FTMS_SERVICE, OP } from "ftms-treadmill/protocol";
 import { SimulatorAdapter } from "ftms-treadmill/sim";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Controller } from "./controller";
-import type { AnyUuid, GattAdapter, GattDevice } from "./gatt";
-import { SETTINGS_SERVICE, unlockFrame } from "./kingsmith-sound";
+import type { AnyUuid, GattAdapter, GattDevice } from "./bluetooth/gatt";
+import { SETTINGS_SERVICE, unlockFrame } from "./kingsmith/sound";
 
 vi.mock("node:timers/promises", () => ({
   setTimeout: (ms: number) => new Promise((resolve) => globalThis.setTimeout(resolve, ms)),

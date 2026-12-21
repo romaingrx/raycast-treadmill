@@ -1,7 +1,7 @@
 import { LaunchProps } from "@raycast/api";
-import { treadmill } from "./lib/client";
-import { run } from "./lib/run";
-import { formatSpeed, parseSpeed } from "./lib/speed";
+import { treadmill } from "./raycast/treadmill";
+import { run } from "./raycast/run";
+import { formatSpeed, parseSpeed } from "./raycast/speed";
 
 export default ({ arguments: { speed } }: LaunchProps<{ arguments: Arguments.Start }>) =>
   run("Starting the treadmill…", async () => {

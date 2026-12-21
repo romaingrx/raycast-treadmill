@@ -1,7 +1,7 @@
 import { type BleAdapter, type BleAvailability, type BleDevice, STANDING_KMH, type Uuid } from "ftms-treadmill";
 import { CH, FTMS_SERVICE, OP, parseTreadmillData } from "ftms-treadmill/protocol";
-import type { GattAdapter, GattDevice } from "./gatt";
-import { SETTINGS_SERVICE, toggleSound } from "./kingsmith-sound";
+import type { GattAdapter, GattDevice } from "../bluetooth/gatt";
+import { SETTINGS_SERVICE, toggleSound } from "./sound";
 
 const NAME_PREFIX = "KS-";
 const STEPS_FLAG = 1 << 13;

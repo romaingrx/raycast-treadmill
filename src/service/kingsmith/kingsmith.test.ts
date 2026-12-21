@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { parseSteps } from "./kingsmith";
-import { parseSwitches, setSwitchesFrame, unlockFrame } from "./kingsmith-sound";
+import { parseSteps } from "./adapter";
+import { parseSwitches, setSwitchesFrame, unlockFrame } from "./sound";
 
 const packet = (...bytes: number[]) => new DataView(Uint8Array.from(bytes).buffer);
 

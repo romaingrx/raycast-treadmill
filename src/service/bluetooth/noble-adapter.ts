@@ -3,7 +3,7 @@ import noble, { type Characteristic, type Peripheral } from "@stoprocent/noble";
 import type { BleAvailability } from "ftms-treadmill";
 import { FTMS_SERVICE } from "ftms-treadmill/protocol";
 import type { AnyUuid, GattAdapter, GattDevice } from "./gatt";
-import { waitUntil, withTimeout } from "./wait";
+import { waitUntil, withTimeout } from "../wait";
 
 const PERMISSION_MS = 30_000;
 const SCAN_MS = 25_000;

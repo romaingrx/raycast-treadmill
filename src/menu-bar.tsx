@@ -1,7 +1,7 @@
 import { launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { peek } from "./lib/client";
-import { formatSpeed } from "./lib/speed";
+import { peek } from "./raycast/treadmill";
+import { formatSpeed } from "./raycast/speed";
 
 export default function Command() {
   const { data, isLoading } = usePromise(peek);

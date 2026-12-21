@@ -1,5 +1,5 @@
-import { treadmill } from "./lib/client";
-import { run } from "./lib/run";
+import { treadmill } from "./raycast/treadmill";
+import { run } from "./raycast/run";
 
 export default () =>
   run("Switching the sound…", async () => {

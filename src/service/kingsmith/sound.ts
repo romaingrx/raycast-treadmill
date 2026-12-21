@@ -1,7 +1,7 @@
 // KingSmith's own settings channel. It is not public: the frames come from
 // https://github.com/mcdax/walkingpad-controller/blob/main/docs/ftms-protocol-reference.md
-import type { GattDevice } from "./gatt";
-import { waitUntil } from "./wait";
+import type { GattDevice } from "../bluetooth/gatt";
+import { waitUntil } from "../wait";
 
 export const SETTINGS_SERVICE = "24e2521cf63b48ed85bec5330a00fdf7";
 export const SETTINGS_NOTIFY = "24e2521cf63b48ed85bec5330b00fdf7";

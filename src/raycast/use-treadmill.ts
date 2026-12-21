@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import type { Request, Snapshot } from "../shared/protocol";
-import { treadmill } from "./client";
+import type { Request, Snapshot } from "../protocol/messages";
+import { treadmill } from "./treadmill";
 
 export type Connection =
   { status: "connecting" } | { status: "connected"; snapshot: Snapshot } | { status: "failed"; message: string };

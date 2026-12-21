@@ -1,4 +1,4 @@
-import { changeSpeed } from "./lib/run";
-import { STEP } from "./lib/speed";
+import { changeSpeed } from "./raycast/run";
+import { STEP } from "./raycast/speed";
 
 export default () => changeSpeed(() => ({ type: "changeSpeed", delta: -STEP }));
