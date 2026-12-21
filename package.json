@@ -143,11 +143,12 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/react": "^19.3.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
     "oxfmt": "^0.83.0",
-    "oxlint": "^1.98.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
@@ -157,8 +158,8 @@
     "dev": "npm run service && ray develop",
     "test": "npm run service && vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "ray lint && oxlint && oxfmt --check",
-    "fix-lint": "oxlint --fix && oxfmt",
+    "lint": "ray validate && eslint src && oxfmt --check",
+    "fix-lint": "eslint src --fix && oxfmt",
     "publish": "npm run service && npx @raycast/api@latest publish"
   }
 }
