@@ -22,7 +22,8 @@ const RESULT_OK = 1;
 export class Belt {
   private starting: AbortController | undefined;
   private stopping: Promise<void> | undefined;
-
+  /** Whether to end the session once the belt stands. */
+  private ending = false;
   private wasMoving = false;
 
   constructor(private readonly connection: Connection) {
@@ -87,13 +88,26 @@ export class Belt {
     });
   }
 
+  /** Also ends the session, so the treadmill counts from zero again. */
   stop(): Promise<void> {
+    this.ending = true;
+    return this.halt();
+  }
+
+  pause(): Promise<void> {
+    return this.halt();
+  }
+
+  private halt(): Promise<void> {
     this.starting?.abort(new Error("Stopped"));
     this.stopping ??= this.bringToStandstill()
       .catch((error: unknown) => {
         throw new Error(`${error instanceof Error ? error.message : error}. Use the remote to stop.`);
       })
-      .finally(() => (this.stopping = undefined));
+      .finally(() => {
+        this.stopping = undefined;
+        this.ending = false;
+      });
     return this.stopping;
   }
 
@@ -116,12 +130,12 @@ export class Belt {
       }
       if (
         (await this.accepts(() => this.connection.treadmill.pause())) ||
-        (await this.accepts(() => this.connection.treadmill.stop()))
+        (this.ending && (await this.accepts(() => this.connection.treadmill.stop())))
       ) {
         // What it reported before may be from the end of the countdown.
         const accepted = performance.now();
         if (!(await waitUntil(() => this.connection.standsSince(accepted, SETTLED_MS), RAMP_DOWN_MS))) continue;
-        await this.connection.treadmill.stop(); // Ends a paused session.
+        if (this.ending) await this.connection.treadmill.stop();
         return;
       }
       if (this.connection.standsSince(asked, COUNTDOWN_MS)) return;

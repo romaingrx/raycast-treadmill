@@ -112,11 +112,16 @@ class WalkingPad implements GattAdapter {
     };
   }
 
+  /** A stop that it accepts. */
+  end(): void {}
+
   private refuses([op, parameter]: Uint8Array): boolean {
     if (op === OP.START) this.startedAt = performance.now();
     if (op !== OP.STOP_PAUSE) return false;
     const countingDown = performance.now() - this.startedAt < COUNTDOWN_MS;
-    return countingDown || (parameter === 1 && this.speed > 0);
+    const refused = countingDown || (parameter === 1 && this.speed > 0);
+    if (parameter === 1 && !refused) this.end();
+    return refused;
   }
 }
 
@@ -385,4 +390,30 @@ test("changes to the treadmill with another name, but not while the belt moves",
   await settle(controller.handle({ type: "stop" }, "other"));
   await settle(controller.handle({ type: "status" }, "other"));
   expect(pad.searches).toEqual([undefined, "other"]);
+});
+
+test("a pause keeps what the treadmill counted, and a stop after it does not", async () => {
+  const { pad, controller } = await walking(5);
+  const paused = await settle(controller.handle({ type: "pause" }));
+  expect(paused).toMatchObject({ value: { speed: 0, metres: expect.any(Number) } });
+  const { metres } = await controller.handle({ type: "peek" });
+  expect(metres).toBeGreaterThan(0);
+  await settle(controller.handle({ type: "start", speed: 3 }));
+  await elapse(15_000);
+  expect(pad.speed).toBe(3);
+  expect((await controller.handle({ type: "peek" })).metres).toBeGreaterThan(metres);
+  await settle(controller.handle({ type: "pause" }));
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ status: "fulfilled" });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test("a stop during a pause ends the session", async () => {
+  const { pad, controller } = await walking(4);
+  const ended = vi.spyOn(pad, "end");
+  const pause = controller.handle({ type: "pause" });
+  await elapse(100);
+  await settle(Promise.all([pause, controller.handle({ type: "stop" })]));
+  expect(ended).toHaveBeenCalledOnce();
+  expect(pad.speed).toBe(0);
 });

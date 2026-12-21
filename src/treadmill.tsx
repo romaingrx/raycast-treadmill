@@ -1,5 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
 import type { Snapshot } from "./protocol/messages";
+import { stepsToday } from "./raycast/today";
 import { formatSpeed, parseSpeeds, STEP } from "./raycast/speed";
 import { useTreadmill } from "./raycast/use-treadmill";
 
@@ -19,7 +20,7 @@ export default function Command() {
           <List.EmptyView
             icon={Icon.Bluetooth}
             title="Connecting to the treadmill…"
-            description="This can take 10 seconds"
+            description={`This can take 10 seconds. ${stepsToday()}.`}
             actions={stopOnly}
           />
         </List>
@@ -30,7 +31,7 @@ export default function Command() {
           <List.EmptyView
             icon={Icon.Warning}
             title={connection.message}
-            description="Trying again…"
+            description={`Trying again… ${stepsToday()}.`}
             actions={stopOnly}
           />
         </List>
@@ -47,7 +48,7 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
   const canStart = !moving && !busy;
   return (
     <List>
-      <List.Section title={name}>
+      <List.Section title={name} subtitle={stepsToday()}>
         <List.Item
           icon={moving ? Icon.Stop : Icon.Play}
           title={moving ? formatSpeed(speed) : "Stopped"}
@@ -57,6 +58,7 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
             <ActionPanel>
               {canStart && <StartAction send={send} />}
               <StopAction send={send} />
+              {moving && <PauseAction send={send} />}
               {moving && <StepActions send={send} />}
               {canStart && <SoundAction send={send} />}
             </ActionPanel>
@@ -101,6 +103,15 @@ const StopAction = ({ send }: { send: Send }) => (
     icon={Icon.Stop}
     shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
     onAction={() => send({ type: "stop" }, "Stopping, or use the remote…")}
+  />
+);
+
+const PauseAction = ({ send }: { send: Send }) => (
+  <Action
+    title="Pause"
+    icon={Icon.Pause}
+    shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+    onAction={() => send({ type: "pause" }, "Pausing, or use the remote…")}
   />
 );
 

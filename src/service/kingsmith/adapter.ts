@@ -18,8 +18,9 @@ export class KingSmithAdapter implements BleAdapter {
     return this.inner.kind;
   }
 
-  get steps(): number {
-    return this.device?.steps ?? 0;
+  /** Undefined until the treadmill says, if it counts them at all. */
+  get steps(): number | undefined {
+    return this.device?.steps;
   }
 
   availability(): Promise<BleAvailability> {
@@ -40,7 +41,7 @@ export class KingSmithAdapter implements BleAdapter {
 }
 
 class KingSmithDevice implements BleDevice {
-  steps = 0;
+  steps: number | undefined;
   private moving = false;
   private heldSpeed: Uint8Array | undefined;
   private reply: (data: DataView) => void = () => {};

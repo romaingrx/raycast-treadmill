@@ -1,4 +1,5 @@
 import { createTreadmill, STANDING_KMH, type TreadmillData } from "ftms-treadmill";
+import type { Counts } from "../protocol/messages";
 import type { GattAdapter } from "./bluetooth/gatt";
 import { KingSmithAdapter } from "./kingsmith/adapter";
 import { waitUntil } from "./wait";
@@ -59,16 +60,20 @@ export class Connection {
     return this.deviceName;
   }
 
-  get data(): TreadmillData | undefined {
-    return this.reading?.data;
+  /** Whether the treadmill sent anything since it connected. */
+  get reporting(): boolean {
+    return this.reading !== undefined;
   }
 
-  get steps(): number {
-    return this.adapter.steps;
+  /** Only what the treadmill said: not all of them count everything. */
+  get counts(): Partial<Counts> {
+    const { dist, time, kcal } = this.reading?.data ?? {};
+    const counts = { metres: dist, seconds: time, kcal, steps: this.adapter.steps };
+    return Object.fromEntries(Object.entries(counts).filter(([, count]) => count !== undefined));
   }
 
   get speed(): number {
-    return this.data?.speed ?? 0;
+    return this.reading?.data.speed ?? 0;
   }
 
   get moving(): boolean {

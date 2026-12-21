@@ -19,15 +19,16 @@ Stop `npm run dev` when the commands show in Raycast: they stay installed. On fi
 
 ## Commands
 
-| Command                   | What it does                                 |
-| ------------------------- | -------------------------------------------- |
-| Treadmill                 | Live stats, start, stop and speed presets    |
-| Start Treadmill           | Starts the belt, at a speed if you give one  |
-| Stop Treadmill            | Stops the belt                               |
-| Treadmill Faster / Slower | Changes the speed by 0.5 km/h                |
-| Set Treadmill Speed       | Sets the speed of the running belt           |
-| Toggle Treadmill Sound    | Turns the beeps of a KingSmith pad on or off |
-| Treadmill in Menu Bar     | Shows the speed while you walk               |
+| Command                   | What it does                                              |
+| ------------------------- | --------------------------------------------------------- |
+| Treadmill                 | Live stats, start, stop and speed presets                 |
+| Start Treadmill           | Starts the belt, at a speed if you give one               |
+| Pause Treadmill           | Stops the belt, and a start goes on with the same session |
+| Stop Treadmill            | Stops the belt                                            |
+| Treadmill Faster / Slower | Changes the speed by 0.5 km/h                             |
+| Set Treadmill Speed       | Sets the speed of the running belt                        |
+| Toggle Treadmill Sound    | Turns the beeps of a KingSmith pad on or off              |
+| Treadmill in Menu Bar     | Shows the speed while you walk                            |
 
 Give the ones you use most a hotkey in Raycast's settings.
 
@@ -37,6 +38,7 @@ Give the ones you use most a hotkey in Raycast's settings.
 - It uses the first treadmill it finds. Where there can be more than one, set yours in the extension's **Bluetooth Name** setting.
 - A treadmill takes one connection at a time. Close its phone app first.
 - The first command takes a few seconds to connect. A small service then keeps the connection, and leaves two minutes after the belt has stopped.
+- **Steps today** add up over all pauses and stops. What you walk without Raycast connected counts too, if it connects before the treadmill starts a new session.
 - To stay connected, open **Treadmill in Menu Bar** once and turn on **Keep Connected** in its settings. The phone app cannot connect then. A treadmill that sleeps may switch its Bluetooth off: wake it with the remote, and it connects again within a minute or so.
 
 ## How it works
@@ -50,7 +52,7 @@ The Bluetooth side knows nothing about Raycast, and the Raycast side knows nothi
 | `src/protocol/` | The typed messages between the two sides, sent as JSON over a Unix socket |
 | `src/service/`  | A background process that holds the Bluetooth connection                  |
 
-In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `kingsmith/` covers what KingSmith pads do their own way.
+In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `day-log.ts` adds up the day. `kingsmith/` covers what KingSmith pads do their own way.
 
 [ftms-treadmill](https://www.npmjs.com/package/ftms-treadmill) speaks FTMS and raises the speed in small steps. [noble](https://www.npmjs.com/package/@stoprocent/noble) gives it the Bluetooth of the Mac.
 

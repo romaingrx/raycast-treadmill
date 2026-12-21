@@ -32,7 +32,7 @@ function startService(): void {
   const script = join(environment.assetsPath, "service", "service.js");
   mkdirSync(environment.supportPath, { recursive: true });
   const log = openSync(join(environment.supportPath, "service.log"), "a");
-  const service = spawn(process.execPath, [script], {
+  const service = spawn(process.execPath, [script, environment.supportPath], {
     detached: true,
     stdio: ["ignore", log, log],
   });

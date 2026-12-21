@@ -11,6 +11,8 @@ export const Request = z.discriminatedUnion("type", [
   /** At the lowest speed, unless given one. */
   z.object({ type: z.literal("start"), speed: z.number().positive().optional() }),
   z.object({ type: z.literal("stop") }),
+  /** Stands still like after a stop, but a start goes on with the same session. */
+  z.object({ type: z.literal("pause") }),
   z.object({ type: z.literal("setSpeed"), speed: z.number().positive() }),
   z.object({ type: z.literal("changeSpeed"), delta: z.number() }),
   z.object({ type: z.literal("toggleSound") }),
@@ -24,16 +26,22 @@ export const Message = z.object({
 });
 export type Message = z.infer<typeof Message>;
 
+/** What a treadmill counts in a session. */
+export const Counts = z.object({
+  metres: z.number(),
+  seconds: z.number(),
+  kcal: z.number(),
+  steps: z.number(),
+});
+export type Counts = z.infer<typeof Counts>;
+
 export const Snapshot = z.object({
   name: z.string().optional(),
   speed: z.number(),
   /** Where the belt is going, while it ramps. */
   target: z.number().optional(),
   range: z.object({ min: z.number(), max: z.number() }),
-  metres: z.number(),
-  seconds: z.number(),
-  kcal: z.number(),
-  steps: z.number(),
+  ...Counts.shape,
   /** Whether the pad beeps. Only known right after switching it. */
   sound: z.boolean().optional(),
 });

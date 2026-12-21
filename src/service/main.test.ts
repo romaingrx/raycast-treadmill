@@ -11,7 +11,7 @@ let services: ChildProcess[];
 
 beforeAll(() => {
   const start = () =>
-    spawn(process.execPath, ["assets/service/service.js"], { env: { TMPDIR: directory }, stdio: "inherit" });
+    spawn(process.execPath, ["assets/service/service.js", directory], { env: { TMPDIR: directory }, stdio: "inherit" });
   services = [start(), start(), start()];
 });
 afterAll(() => services.forEach((service) => service.kill()));

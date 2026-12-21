@@ -1,15 +1,23 @@
 // Keeps the Bluetooth connection between commands, so that they take effect at
-// once. Usage: node service.js
+// once. Usage: node service.js <folder for the counts of the day>
 import { setTimeout as sleep } from "node:timers/promises";
 import { Message, type Response, SOCKET_PATH } from "../protocol/messages";
 import { Controller } from "./controller";
+import { DayLog } from "./day-log";
 import { NobleAdapter } from "./bluetooth/noble-adapter";
 import { serve } from "./server";
 
 // A treadmill takes one connection at a time, and its phone app may want it.
 const IDLE_MS = 120_000;
 
-const controller = new Controller(new NobleAdapter(), (message) => console.log(new Date().toISOString(), message));
+const [, , folder] = process.argv;
+if (!folder) throw new Error("Give a folder for the counts of the day");
+const dayLog = new DayLog(folder);
+const controller = new Controller(
+  new NobleAdapter(),
+  (message) => console.log(new Date().toISOString(), message),
+  (counts) => dayLog.add(counts),
+);
 let lastActive = performance.now();
 let pending = 0;
 

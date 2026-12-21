@@ -1,4 +1,4 @@
-import type { Request, Snapshot } from "../protocol/messages";
+import type { Counts, Request, Snapshot } from "../protocol/messages";
 import { Belt } from "./belt";
 import type { GattAdapter } from "./bluetooth/gatt";
 import { Connection } from "./connection";
@@ -8,9 +8,14 @@ export class Controller {
   private readonly connection: Connection;
   private readonly belt: Belt;
 
-  constructor(adapter: GattAdapter, log: (message: string) => void = () => {}) {
+  constructor(
+    adapter: GattAdapter,
+    log: (message: string) => void = () => {},
+    record: (counts: Partial<Counts>) => void = () => {},
+  ) {
     this.connection = new Connection(adapter, log);
     this.belt = new Belt(this.connection);
+    this.connection.treadmill.on("data", () => record(this.connection.counts));
   }
 
   get moving(): boolean {
@@ -30,6 +35,9 @@ export class Controller {
         break;
       case "stop":
         await this.belt.stop();
+        break;
+      case "pause":
+        await this.belt.pause();
         break;
       case "setSpeed":
         await this.belt.setSpeed(request.speed);
@@ -56,10 +64,9 @@ export class Controller {
   }
 
   private snapshot(): Snapshot {
-    const { data, name, speed, steps } = this.connection;
-    if (!data) throw new Error("Not connected to a treadmill");
-    const { dist = 0, time = 0, kcal = 0 } = data;
+    const { reporting, name, speed, counts } = this.connection;
+    if (!reporting) throw new Error("Not connected to a treadmill");
     const { target, range } = this.belt;
-    return { name, speed, target, range, metres: dist, seconds: time, kcal, steps };
+    return { name, speed, target, range, metres: 0, seconds: 0, kcal: 0, steps: 0, ...counts };
   }
 }

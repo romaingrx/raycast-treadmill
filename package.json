@@ -35,6 +35,12 @@
       ]
     },
     {
+      "name": "pause",
+      "title": "Pause Treadmill",
+      "description": "Stop the belt, but go on with the same session at the next start",
+      "mode": "no-view"
+    },
+    {
       "name": "stop",
       "title": "Stop Treadmill",
       "description": "Stop the belt",
