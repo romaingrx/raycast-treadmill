@@ -8,7 +8,7 @@ export const Request = z.discriminatedUnion("type", [
   /** The state, without connecting or keeping the service alive. */
   z.object({ type: z.literal("peek") }),
   z.object({ type: z.literal("status") }),
-  /** At the lowest speed, unless given one. */
+  /** Without a speed, at the one before the pause, or else at the lowest. */
   z.object({ type: z.literal("start"), speed: z.number().positive().optional() }),
   z.object({ type: z.literal("stop") }),
   /** Stands still like after a stop, but a start goes on with the same session. */

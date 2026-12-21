@@ -51,7 +51,7 @@ async function main(): Promise<void> {
   if (!server) return;
   while (pending > 0 || performance.now() - lastActive < IDLE_MS) {
     await sleep(1000);
-    if (controller.moving) lastActive = performance.now();
+    if (controller.inUse) lastActive = performance.now();
   }
   server.close(); // Also removes the socket, so the next command starts a new service.
   await controller.disconnect();

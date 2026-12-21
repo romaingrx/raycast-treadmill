@@ -18,8 +18,9 @@ export class Controller {
     this.connection.treadmill.on("data", () => record(this.connection.counts));
   }
 
-  get moving(): boolean {
-    return this.connection.moving;
+  /** Whether someone walks, or will go on soon. */
+  get inUse(): boolean {
+    return this.connection.moving || this.belt.pausedSpeed !== undefined;
   }
 
   async handle(request: Request, treadmillName?: string): Promise<Snapshot> {

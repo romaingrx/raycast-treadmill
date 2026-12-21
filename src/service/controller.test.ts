@@ -417,3 +417,25 @@ test("a stop during a pause ends the session", async () => {
   expect(ended).toHaveBeenCalledOnce();
   expect(pad.speed).toBe(0);
 });
+
+test("a start after a pause goes back to the speed, but not after a stop or a long break", async () => {
+  const { pad, controller } = await walking(4);
+  const restart = async () => {
+    await settle(controller.handle({ type: "start" }));
+    expect(pad.speed).toBeLessThanOrEqual(1); // Gently, also after a pause.
+    await elapse(15_000);
+    return pad.speed;
+  };
+  await settle(controller.handle({ type: "pause" }));
+  expect(await restart()).toBe(4);
+
+  await settle(controller.handle({ type: "pause" }));
+  await elapse(31 * 60_000);
+  expect(await restart()).toBe(1);
+
+  await settle(controller.handle({ type: "setSpeed", speed: 3 }));
+  await elapse(5000);
+  await settle(controller.handle({ type: "pause" }));
+  await settle(controller.handle({ type: "stop" }));
+  expect(await restart()).toBe(1);
+});

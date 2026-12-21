@@ -17,6 +17,8 @@ const COUNTDOWN_MS = 6000;
 const SPEED_UP_MS = 4000;
 const SETTLED_MS = 1000;
 const RESULT_OK = 1;
+/** After a longer pause, nobody expects the belt to speed up again. */
+const LONGEST_PAUSE_MS = 30 * 60_000;
 
 /** Moves the belt. A stop overrides everything else. */
 export class Belt {
@@ -24,6 +26,7 @@ export class Belt {
   private stopping: Promise<void> | undefined;
   /** Whether to end the session once the belt stands. */
   private ending = false;
+  private paused: { speed: number; at: number } | undefined;
   private wasMoving = false;
 
   constructor(private readonly connection: Connection) {
@@ -33,6 +36,12 @@ export class Belt {
   /** Whether a start or a stop is under way. */
   get busy(): boolean {
     return this.starting !== undefined || this.stopping !== undefined;
+  }
+
+  /** The speed before the pause, for a start to go back to. */
+  get pausedSpeed(): number | undefined {
+    if (!this.paused || performance.now() - this.paused.at > LONGEST_PAUSE_MS) return undefined;
+    return this.paused.speed;
   }
 
   /** Where the belt is going. Undefined once it is there, as the remote can change the speed too. */
@@ -62,12 +71,17 @@ export class Belt {
         return;
       }
       // Without a speed, the library goes back to the last one asked for.
-      this.connection.treadmill.setSpeed(speed === undefined ? this.range.min : this.checked(speed));
+      // The treadmill ends a session by itself after a while, and then the pause is over too.
+      const resumed = this.connection.counts.seconds === 0 ? undefined : this.pausedSpeed;
+      this.connection.treadmill.setSpeed(this.checked(speed ?? resumed ?? this.range.min));
       const sent = await this.connection.treadmill.start();
       starting.signal.throwIfAborted();
       const started = () => this.connection.speed >= MOVING_KMH;
       if (sent) await waitUntil(() => started() || !this.connection.linked, START_TIMEOUT_MS, starting.signal);
-      if (started()) return;
+      if (started()) {
+        this.paused = undefined;
+        return;
+      }
       // The belt may still start, or someone may start it with the remote: it
       // must not go to the speed that was asked for here.
       await this.stop();
@@ -91,10 +105,15 @@ export class Belt {
   /** Also ends the session, so the treadmill counts from zero again. */
   stop(): Promise<void> {
     this.ending = true;
+    this.paused = undefined;
     return this.halt();
   }
 
+  /** A start then goes back to the speed of now. */
   pause(): Promise<void> {
+    if (this.connection.moving && !this.stopping && !this.slowingDown) {
+      this.paused = { speed: this.target ?? this.connection.speed, at: performance.now() };
+    }
     return this.halt();
   }
 

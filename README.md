@@ -23,7 +23,7 @@ Stop `npm run dev` when the commands show in Raycast: they stay installed. On fi
 | ------------------------- | ----------------------------------------------------------------------- |
 | Treadmill                 | Live stats, start, stop and speed presets                               |
 | Start Treadmill           | Starts the belt, at a speed if you give one                             |
-| Pause Treadmill           | Stops the belt, and a start goes on with the same session               |
+| Pause Treadmill           | Stops the belt, and a start goes on with the same session and speed     |
 | Stop Treadmill            | Stops the belt                                                          |
 | Treadmill Faster / Slower | Changes the speed by 0.5 km/h                                           |
 | Set Treadmill Speed       | Sets the speed of the running belt                                      |
