@@ -1,10 +1,11 @@
-import { launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
+import { getPreferenceValues, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { stayConnected } from "./raycast/stay-connected";
 import { peek } from "./raycast/treadmill";
 import { formatSpeed } from "./raycast/speed";
 
 export default function Command() {
-  const { data, isLoading } = usePromise(peek);
+  const { data, isLoading } = usePromise(refresh);
   const speed = data?.speed ?? 0;
   // Nothing in the menu bar while the belt stands still.
   if (!isLoading && speed === 0) return null;
@@ -18,4 +19,9 @@ export default function Command() {
       <MenuBarExtra.Item title="Open Treadmill" onAction={launch("treadmill")} />
     </MenuBarExtra>
   );
+}
+
+async function refresh() {
+  if (getPreferenceValues<Preferences.MenuBar>().keepConnected) await stayConnected();
+  return peek();
 }

@@ -77,7 +77,17 @@
       "title": "Treadmill in Menu Bar",
       "description": "Show the speed in the menu bar while you walk",
       "mode": "menu-bar",
-      "interval": "10s"
+      "interval": "10s",
+      "preferences": [
+        {
+          "name": "keepConnected",
+          "type": "checkbox",
+          "label": "Keep Connected",
+          "description": "Stay connected to the treadmill, and look for it once a minute while it is away. Its phone app cannot connect meanwhile.",
+          "default": false,
+          "required": false
+        }
+      ]
     }
   ],
   "preferences": [
