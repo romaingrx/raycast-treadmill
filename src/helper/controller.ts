@@ -7,14 +7,18 @@ import { KingSmithAdapter } from "./kingsmith";
 import { waitUntil } from "./wait";
 
 const CONNECT_ATTEMPTS = 3;
+/** A connection that sends nothing for this long is of no use. */
+const SILENT_MS = 5000;
 const DISCONNECT_MS = 2000;
 const START_TIMEOUT_MS = 15_000;
-const STOP_TIMEOUT_MS = 30_000;
+const STOP_TIMEOUT_MS = 45_000;
 const RAMP_DOWN_MS = 12_000;
 const REPLY_MS = 1000;
 const RETRY_MS = 200;
 /** Longer than a treadmill counts down before its belt moves. */
-const COUNTDOWN_MS = 5000;
+const COUNTDOWN_MS = 6000;
+/** How long the belt may take to reach the last speed that was sent. */
+const SPEED_UP_MS = 4000;
 const SETTLED_MS = 1000;
 /** A reading older than this says nothing about the belt now. */
 const FRESH_MS = 2500;
@@ -36,7 +40,8 @@ export class Controller {
   private connecting: Promise<void> | undefined;
   private starting: AbortController | undefined;
   private stopping: Promise<void> | undefined;
-  private switchingSound = false;
+  private switchingSound: Promise<boolean> | undefined;
+  private linked = false;
 
   constructor(adapter: GattAdapter, log: (message: string) => void = () => {}) {
     this.adapter = new KingSmithAdapter(adapter);
@@ -45,7 +50,10 @@ export class Controller {
     this.treadmill.on("notice", (notice) => log(JSON.stringify(notice)));
     this.treadmill.on("controlResponse", ({ requestOp, result }) => log(`command ${requestOp} answered ${result}`));
     this.treadmill.on("machineStatus", ({ hex }) => log(`status ${hex}`));
-    this.treadmill.on("disconnected", () => (this.reading = undefined));
+    this.treadmill.on("disconnected", () => {
+      this.linked = false;
+      this.reading = undefined;
+    });
   }
 
   get moving(): boolean {
@@ -71,7 +79,7 @@ export class Controller {
       case "toggleSound":
         return this.toggleSound();
       case "changeSpeed":
-        await this.adjust(() => this.treadmill.changeSpeed(request.delta));
+        await this.adjust(() => this.treadmill.setSpeed(this.stepped(request.delta)));
         break;
     }
     return this.snapshot();
@@ -79,7 +87,7 @@ export class Controller {
 
   async disconnect(): Promise<void> {
     this.treadmill.disconnect();
-    await waitUntil(() => !this.treadmill.state.connected, DISCONNECT_MS);
+    await waitUntil(() => !this.linked, DISCONNECT_MS);
   }
 
   private get speed(): number {
@@ -87,16 +95,21 @@ export class Controller {
   }
 
   /** Everyone who waits shares one attempt. */
-  private connect(): Promise<void> {
-    if (this.reading && this.treadmill.state.connected && !this.connecting) return Promise.resolve();
+  private async connect(): Promise<void> {
+    // It ends the connection, and the pad is silent until then.
+    await this.switchingSound?.catch(() => {});
+    if (this.linked && this.reading && performance.now() - this.reading.at < SILENT_MS) return;
     this.connecting ??= this.establish().finally(() => (this.connecting = undefined));
     return this.connecting;
   }
 
   private async establish(): Promise<void> {
+    if (this.linked) await this.disconnect();
     // KingSmith pads sometimes ignore the subscriptions of a new connection.
     for (let attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
+      this.reading = undefined;
       const { deviceName } = await this.treadmill.connect(this.adapter);
+      this.linked = true;
       this.name = deviceName;
       if (await waitUntil(() => this.reading !== undefined, FRESH_MS)) return;
       await this.disconnect();
@@ -113,15 +126,20 @@ export class Controller {
     try {
       await this.connect();
       starting.signal.throwIfAborted();
+      if (this.moving) {
+        if (speed !== undefined) this.treadmill.setSpeed(this.checked(speed));
+        return;
+      }
       // Without a speed, the library goes back to the last one asked for.
-      this.treadmill.setSpeed(speed === undefined ? this.treadmill.state.deviceRange.min : this.checked(speed));
-      if (this.moving) return;
+      this.treadmill.setSpeed(speed === undefined ? this.range.min : this.checked(speed));
       const sent = await this.treadmill.start();
       starting.signal.throwIfAborted();
-      const started = sent && (await waitUntil(() => this.speed >= MOVING_KMH, START_TIMEOUT_MS, starting.signal));
-      if (started) return;
-      // Or it would speed up to what was asked for whenever someone starts it with the remote.
-      await this.treadmill.stop();
+      const started = () => this.speed >= MOVING_KMH;
+      if (sent) await waitUntil(() => started() || !this.linked, START_TIMEOUT_MS, starting.signal);
+      if (started()) return;
+      // The belt may still start, or someone may start it with the remote: it
+      // must not go to the speed that was asked for here.
+      await this.stop();
       throw new Error("The belt did not start");
     } finally {
       this.starting = undefined;
@@ -139,14 +157,12 @@ export class Controller {
     await this.connect();
     if (this.moving || this.starting || this.stopping) throw new Error("Stop the belt first");
     if (this.switchingSound) throw new Error("The treadmill is still switching its sound");
-    this.switchingSound = true;
-    try {
-      const snapshot = this.snapshot();
-      return { ...snapshot, sound: await this.adapter.toggleSound() };
-    } finally {
+    const snapshot = this.snapshot();
+    this.switchingSound = this.adapter.toggleSound().finally(async () => {
       await this.disconnect();
-      this.switchingSound = false;
-    }
+      this.switchingSound = undefined;
+    });
+    return { ...snapshot, sound: await this.switchingSound };
   }
 
   private stop(): Promise<void> {
@@ -166,11 +182,16 @@ export class Controller {
    * countdown, when the speed is still zero.
    */
   private async bringToStandstill(): Promise<void> {
-    await this.connect();
     const asked = performance.now();
     const standsFor = (ms: number) => this.standsSince(asked, ms);
+    let failures = 0;
     while (performance.now() - asked < STOP_TIMEOUT_MS) {
-      await this.connect(); // It may get lost on the way.
+      try {
+        await this.connect();
+      } catch (error) {
+        if (++failures === CONNECT_ATTEMPTS) throw error;
+        continue;
+      }
       if ((await this.accepts(() => this.treadmill.pause())) || (await this.accepts(() => this.treadmill.stop()))) {
         if (!(await waitUntil(() => standsFor(SETTLED_MS), RAMP_DOWN_MS))) continue;
         await this.treadmill.stop(); // Ends a paused session.
@@ -197,11 +218,11 @@ export class Controller {
     }
   }
 
+  /** Counts up to the last reading: what came after it is not known. */
   private standsSince(start: number, ms: number): boolean {
-    const now = performance.now();
     const { reading } = this;
-    if (reading?.stillSince === undefined || now - reading.at > FRESH_MS) return false;
-    return now - Math.max(reading.stillSince, start) >= ms;
+    if (reading?.stillSince === undefined || performance.now() - reading.at > FRESH_MS) return false;
+    return reading.at - Math.max(reading.stillSince, start) >= ms;
   }
 
   private receive(data: TreadmillData): void {
@@ -209,6 +230,18 @@ export class Controller {
     const at = performance.now();
     const stillSince = data.speed < STANDING_KMH ? (this.reading?.stillSince ?? at) : undefined;
     this.reading = { data, at, stillSince };
+  }
+
+  /** Where the belt is going. Undefined once it is there, as the remote can change the speed too. */
+  private get target(): number | undefined {
+    const { target, ramping, lastCommand } = this.treadmill.state;
+    const speedingUp = ramping || (lastCommand !== null && performance.now() - lastCommand.at < SPEED_UP_MS);
+    return speedingUp ? (target ?? undefined) : undefined;
+  }
+
+  private stepped(delta: number): number {
+    const { min, max } = this.range;
+    return Math.min(max, Math.max(min, (this.target ?? this.speed) + delta));
   }
 
   private checked(speed: number): number {
@@ -228,7 +261,7 @@ export class Controller {
     return {
       name: this.name,
       speed: this.speed,
-      target: this.treadmill.state.target ?? undefined,
+      target: this.target,
       range: this.range,
       metres: dist,
       seconds: time,

@@ -10,6 +10,8 @@ import { type Request, Response, type Snapshot, SOCKET_PATH } from "../shared/pr
 
 const START_ATTEMPTS = 50;
 const RETRY_MS = 100;
+/** An old helper may still be leaving when the first one tries to start. */
+const RESTART_EVERY = 10;
 
 /** Sends a request to the helper, starting the helper when it is not running. */
 export async function treadmill(request: Request): Promise<Snapshot> {
@@ -18,7 +20,7 @@ export async function treadmill(request: Request): Promise<Snapshot> {
       return await exchange(request);
     } catch (error) {
       if (!isNotRunning(error) || attempt >= START_ATTEMPTS) throw error;
-      if (attempt === 0) startHelper();
+      if (attempt % RESTART_EVERY === 0) startHelper();
       await sleep(RETRY_MS);
     }
   }

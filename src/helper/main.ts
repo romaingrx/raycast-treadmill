@@ -13,21 +13,25 @@ const controller = new Controller(new NobleAdapter(process.argv[2]), (message) =
   console.log(new Date().toISOString(), message),
 );
 let lastActive = performance.now();
+let pending = 0;
 
 async function respond(line: string): Promise<Response> {
+  pending++;
   try {
     const request = Request.parse(JSON.parse(line));
     if (request.type !== "peek") lastActive = performance.now();
     return { ok: true, snapshot: await controller.handle(request) };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  } finally {
+    pending--;
   }
 }
 
 async function main(): Promise<void> {
   const server = await serve(SOCKET_PATH, async (line) => JSON.stringify(await respond(line)));
   if (!server) return;
-  while (performance.now() - lastActive < IDLE_MS) {
+  while (pending > 0 || performance.now() - lastActive < IDLE_MS) {
     await sleep(1000);
     if (controller.moving) lastActive = performance.now();
   }

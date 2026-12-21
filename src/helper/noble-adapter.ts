@@ -3,11 +3,12 @@ import noble, { type Characteristic, type Peripheral } from "@stoprocent/noble";
 import type { BleAvailability } from "ftms-treadmill";
 import { FTMS_SERVICE } from "ftms-treadmill/protocol";
 import type { AnyUuid, GattAdapter, GattDevice } from "./gatt";
-import { waitUntil } from "./wait";
+import { waitUntil, withTimeout } from "./wait";
 
 const PERMISSION_MS = 30_000;
 const SCAN_MS = 25_000;
-const CONNECT_MS = 10_000;
+const CONNECT_MS = 15_000;
+const ANSWER_MS = 5000;
 /** KingSmith firmware loses subscriptions that arrive close together. */
 const SUBSCRIBE_PAUSE_MS = 200;
 
@@ -89,12 +90,16 @@ class NobleDevice implements GattDevice {
   }
 
   async connect(): Promise<void> {
-    const timeout = setTimeout(() => this.peripheral.cancelConnect(), CONNECT_MS);
     try {
-      await this.peripheral.connectAsync();
-    } finally {
-      clearTimeout(timeout);
+      await withTimeout(this.establish(), CONNECT_MS);
+    } catch (error) {
+      this.peripheral.cancelConnect();
+      throw error;
     }
+  }
+
+  private async establish(): Promise<void> {
+    await this.peripheral.connectAsync();
     const services = await this.peripheral.discoverServicesAsync(this.services.map(nobleUuid));
     for (const service of services) {
       for (const characteristic of await service.discoverCharacteristicsAsync()) {
@@ -112,13 +117,13 @@ class NobleDevice implements GattDevice {
   }
 
   async read(service: AnyUuid, characteristic: AnyUuid): Promise<DataView> {
-    return toDataView(await this.find(service, characteristic).readAsync());
+    return toDataView(await withTimeout(this.find(service, characteristic).readAsync(), ANSWER_MS));
   }
 
   async subscribe(service: AnyUuid, characteristic: AnyUuid, callback: (data: DataView) => void): Promise<void> {
     const found = this.find(service, characteristic);
     found.on("data", (data) => callback(toDataView(data)));
-    await found.subscribeAsync();
+    await withTimeout(found.subscribeAsync(), ANSWER_MS);
     await sleep(SUBSCRIBE_PAUSE_MS);
   }
 

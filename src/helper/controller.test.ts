@@ -19,6 +19,8 @@ interface Quirks {
   losesReplies?: boolean;
   /** Says yes to a start, but does not move. */
   staysStill?: boolean;
+  /** How many times connecting fails, after the first time. */
+  failedReconnects?: number;
   /** How many connections never send any data. */
   deafConnections?: number;
 }
@@ -40,6 +42,9 @@ class WalkingPad implements GattAdapter {
   connections = 0;
   speed = 0;
   switches = 0x0f;
+  loseLink = () => {};
+  /** What someone does with the remote. */
+  remote: (...bytes: number[]) => Promise<void> = async () => {};
   private startedAt = -Infinity;
   private readonly simulator = new SimulatorAdapter({
     countdownMs: COUNTDOWN_MS,
@@ -55,6 +60,8 @@ class WalkingPad implements GattAdapter {
     const deaf = ++this.connections <= (this.quirks.deafConnections ?? 0);
     const device = await this.simulator.requestDevice();
     const settings = new SettingsChannel(this);
+    this.loseLink = () => device.disconnect();
+    this.remote = (...bytes) => device.write(FTMS_SERVICE, CH.control, Uint8Array.from(bytes));
     let reply: Listener = () => {};
 
     const listener = (characteristic: AnyUuid, callback: Listener): Listener => {
@@ -72,7 +79,11 @@ class WalkingPad implements GattAdapter {
       get connected() {
         return device.connected;
       },
-      connect: () => device.connect(),
+      connect: async () => {
+        const failures = this.quirks.failedReconnects ?? 0;
+        if (this.connections > 1 && this.connections <= 1 + failures) throw new Error("connection canceled!");
+        await device.connect();
+      },
       disconnect: () => device.disconnect(),
       onDisconnected: (callback) => device.onDisconnected(callback),
       read: (service, characteristic) => device.read(standard(service), standard(characteristic)),
@@ -112,7 +123,10 @@ class SettingsChannel {
     const payload = command === 0x72 && flags === 0 ? [1, 0, 0, 0, 8, 0, this.pad.switches, 0] : [];
     const body = [command, flags | 0x80, payload.length, ...payload];
     const reply = toDataView(...body, body.reduce((total, byte) => total + byte) & 0xff);
-    setTimeout(() => this.notify(reply), 100);
+    setTimeout(() => {
+      this.notify(reply);
+      if (flags === 1) this.notify(toDataView(0x72, 0x50, 3, 8, this.pad.switches, 0, 0));
+    }, 100);
   }
 }
 
@@ -271,4 +285,49 @@ test("a start that failed leaves no speed behind for the next one", async () => 
   expect(await settle(controller.handle({ type: "start", speed: 3 }))).toMatchObject({ status: "rejected" });
   const { target } = await controller.handle({ type: "peek" });
   expect(target).toBeUndefined();
+});
+
+const setSpeed = (kmh: number) => [OP.SET_SPEED, (kmh * 100) & 0xff, (kmh * 100) >> 8];
+
+test.each([
+  { from: 5, remote: 2, delta: -0.5, to: 1.5 },
+  { from: 2, remote: 5, delta: 0.5, to: 5.5 },
+])("a step of $delta counts from the $remote km/h set with the remote", async ({ from, remote, delta, to }) => {
+  const { pad, controller } = await walking(from);
+  await settle(pad.remote(...setSpeed(remote)));
+  await elapse(10_000);
+  await settle(controller.handle({ type: "changeSpeed", delta }));
+  await elapse(10_000);
+  expect(pad.speed).toBe(to);
+});
+
+test("a start leaves the speed of a moving belt alone when given none", async () => {
+  const { pad, controller } = await walking(5);
+  await settle(controller.handle({ type: "start" }));
+  await elapse(10_000);
+  expect(pad.speed).toBe(5);
+});
+
+test("a stop goes on when connecting again fails at first", async () => {
+  const { pad, controller } = await walking(5, { failedReconnects: 2 });
+  pad.loseLink();
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ status: "fulfilled" });
+  expect(pad.speed).toBe(0);
+});
+
+test("a stop says so when it cannot connect", async () => {
+  const { pad, controller } = await walking(5, { failedReconnects: 99 });
+  pad.loseLink();
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ status: "rejected" });
+});
+
+test("a start that loses its connection stops the belt again", async () => {
+  const pad = new WalkingPad();
+  const start = new Controller(pad).handle({ type: "start", speed: 4 });
+  void start.catch(() => {});
+  await elapse(1500);
+  pad.loseLink();
+  expect(await settle(start)).toMatchObject({ status: "rejected" });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
 });

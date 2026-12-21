@@ -50,17 +50,20 @@ export function parseSwitches(reply: Uint8Array): number {
  * until it is disconnected, the pad sends no data while its belt stands still.
  */
 export async function toggleSound(device: GattDevice, name: string): Promise<boolean> {
+  let isReply: (frame: Uint8Array) => boolean = () => false;
   let received: Uint8Array | undefined;
   await device.subscribe(SETTINGS_SERVICE, SETTINGS_NOTIFY, (data) => {
-    received = new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
+    const frame = new Uint8Array(data.buffer, data.byteOffset, data.byteLength).slice();
+    if (isReply(frame)) received = frame; // The pad also sends frames of its own accord.
   });
 
   async function exchange(request: Uint8Array): Promise<Uint8Array> {
     const [command = 0, flags = 0] = request;
-    const isReply = () => received?.[0] === command && received[1] === (flags | 0x80);
+    isReply = (frame) => frame[0] === command && frame[1] === (flags | 0x80);
     received = undefined;
     await device.write(SETTINGS_SERVICE, SETTINGS_WRITE, request);
-    if (!(await waitUntil(isReply, REPLY_MS)) || !received) throw new Error("The treadmill did not answer");
+    if (!(await waitUntil(() => received !== undefined, REPLY_MS)) || !received)
+      throw new Error("The treadmill did not answer");
     return received;
   }
 
