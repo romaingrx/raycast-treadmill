@@ -9,10 +9,10 @@ Read [DEVELOPMENT.md](DEVELOPMENT.md) for the folders, the commands, and how to 
 
 ## Patterns
 
-- `src/service/` and `src/protocol/` never import Raycast. The commands never import `src/service/`, `ftms-treadmill` or `noble`. They only talk through `src/protocol/messages.ts`.
+- ESLint checks which folder may import what. When it complains, move the code: do not disable the rule.
 - One file, one responsibility. An action is one `TreadmillAction` in its own file: never add a special case for it to the window or the menu bar.
 - What only KingSmith pads do belongs in `src/service/kingsmith/`.
-- Parse everything from outside (socket, files, Bluetooth) with zod or an own parser, then trust the types. No `any`, and no casts.
+- Parse everything from outside (socket, files, Bluetooth) with zod or an own parser, then trust the types.
 - Classes get what they need through the constructor, so that tests can use a simulated pad.
 - Use the standard library or a package we have before writing code. Leave out what nobody needs yet.
 - Comment only a reason that the code cannot show. Write simple US English.
