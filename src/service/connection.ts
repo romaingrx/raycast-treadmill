@@ -83,7 +83,7 @@ export class Connection {
     for (let attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
       this.reading = undefined;
       const { deviceName } = await this.treadmill.connect(this.adapter);
-      this.isLinked = true;
+      this.isLinked = this.treadmill.state.connected; // It may be gone again.
       this.deviceName = deviceName;
       if (await waitUntil(() => this.reading !== undefined, FRESH_MS)) return;
       await this.disconnect();

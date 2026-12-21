@@ -99,7 +99,6 @@ export class Belt {
    */
   private async bringToStandstill(): Promise<void> {
     const asked = performance.now();
-    const standsFor = (ms: number) => this.connection.standsSince(asked, ms);
     let failures = 0;
     while (performance.now() - asked < STOP_TIMEOUT_MS) {
       try {
@@ -112,11 +111,13 @@ export class Belt {
         (await this.accepts(() => this.connection.treadmill.pause())) ||
         (await this.accepts(() => this.connection.treadmill.stop()))
       ) {
-        if (!(await waitUntil(() => standsFor(SETTLED_MS), RAMP_DOWN_MS))) continue;
+        // What it reported before may be from the end of the countdown.
+        const accepted = performance.now();
+        if (!(await waitUntil(() => this.connection.standsSince(accepted, SETTLED_MS), RAMP_DOWN_MS))) continue;
         await this.connection.treadmill.stop(); // Ends a paused session.
         return;
       }
-      if (standsFor(COUNTDOWN_MS)) return;
+      if (this.connection.standsSince(asked, COUNTDOWN_MS)) return;
       await sleep(RETRY_MS);
     }
     throw new Error("The belt did NOT stop");
