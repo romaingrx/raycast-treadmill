@@ -1,0 +1,107 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "treadmill",
+  "title": "Treadmill",
+  "description": "Control a Bluetooth treadmill or walking pad: start, stop, change speed and see live stats",
+  "icon": "icon.png",
+  "author": "romaingrx",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Applications",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "treadmill",
+      "title": "Treadmill",
+      "description": "See live stats and control the belt",
+      "mode": "view"
+    },
+    {
+      "name": "start",
+      "title": "Start Treadmill",
+      "description": "Start the belt, at a speed if you give one",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "speed",
+          "type": "text",
+          "placeholder": "km/h",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "stop",
+      "title": "Stop Treadmill",
+      "description": "Stop the belt",
+      "mode": "no-view"
+    },
+    {
+      "name": "faster",
+      "title": "Treadmill Faster",
+      "description": "Go 0.5 km/h faster",
+      "mode": "no-view"
+    },
+    {
+      "name": "slower",
+      "title": "Treadmill Slower",
+      "description": "Go 0.5 km/h slower",
+      "mode": "no-view"
+    },
+    {
+      "name": "speed",
+      "title": "Set Treadmill Speed",
+      "description": "Set the speed of the running belt",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "speed",
+          "type": "text",
+          "placeholder": "km/h",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Treadmill in Menu Bar",
+      "description": "Show the speed in the menu bar while you walk",
+      "mode": "menu-bar",
+      "interval": "10s"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "presets",
+      "type": "textfield",
+      "title": "Speed Presets",
+      "description": "Speeds in km/h, separated by spaces",
+      "default": "2 3 4 5",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.8.2",
+    "@raycast/utils": "^2.3.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.19.17",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.9.10",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "helper": "swiftc -O -target \"$(uname -m)-apple-macosx14.0\" helper/*.swift -o assets/treadmill",
+    "test": "swiftc -target \"$(uname -m)-apple-macosx14.0\" helper/FTMS.swift test/main.swift -o /tmp/treadmill-test-$$ && /tmp/treadmill-test-$$",
+    "build": "npm run helper && ray build",
+    "dev": "npm run helper && ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  }
+}
