@@ -28,6 +28,7 @@ Stop `npm run dev` when the commands show in Raycast: they stay installed. On fi
 | Treadmill Faster / Slower | Changes the speed by 0.5 km/h                             |
 | Set Treadmill Speed       | Sets the speed of the running belt                        |
 | Toggle Treadmill Sound    | Turns the beeps of a KingSmith pad on or off              |
+| Treadmill Days            | Shows the totals of each day, and resets today            |
 | Treadmill in Menu Bar     | Shows the speed while you walk                            |
 
 Give the ones you use most a hotkey in Raycast's settings.
@@ -52,7 +53,7 @@ The Bluetooth side knows nothing about Raycast, and the Raycast side knows nothi
 | `src/protocol/` | The typed messages between the two sides, sent as JSON over a Unix socket |
 | `src/service/`  | A background process that holds the Bluetooth connection                  |
 
-In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `day-log.ts` adds up the day. `kingsmith/` covers what KingSmith pads do their own way.
+In the service, `connection.ts` keeps the treadmill connected, `belt.ts` moves the belt and makes sure that a stop holds, and `controller.ts` carries out the requests. `record.ts` adds up each day. `kingsmith/` covers what KingSmith pads do their own way.
 
 [ftms-treadmill](https://www.npmjs.com/package/ftms-treadmill) speaks FTMS and raises the speed in small steps. [noble](https://www.npmjs.com/package/@stoprocent/noble) gives it the Bluetooth of the Mac.
 

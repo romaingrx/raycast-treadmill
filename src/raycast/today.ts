@@ -1,8 +1,7 @@
 import { environment } from "@raycast/api";
-import { readDay, today } from "../protocol/day";
+import { readDays, today } from "../protocol/days";
 
 export function stepsToday(): string {
-  const day = readDay(environment.supportPath);
-  const steps = day?.date === today() ? day.total.steps : 0;
+  const steps = readDays(environment.supportPath).totals[today()]?.steps ?? 0;
   return `${steps.toLocaleString()} steps today`;
 }

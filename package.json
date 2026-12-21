@@ -79,6 +79,12 @@
       "mode": "no-view"
     },
     {
+      "name": "days",
+      "title": "Treadmill Days",
+      "description": "See the steps, distance, time and energy of each day, and reset today",
+      "mode": "view"
+    },
+    {
       "name": "menu-bar",
       "title": "Treadmill in Menu Bar",
       "description": "Show the speed in the menu bar while you walk",

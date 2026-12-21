@@ -1,5 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
 import type { Snapshot } from "./protocol/messages";
+import { statistics } from "./raycast/statistics";
 import { stepsToday } from "./raycast/today";
 import { formatSpeed, parseSpeeds, STEP } from "./raycast/speed";
 import { useTreadmill } from "./raycast/use-treadmill";
@@ -141,22 +142,7 @@ const StepActions = ({ send }: { send: Send }) => (
   </>
 );
 
-function statistics({ seconds, metres, steps, kcal }: Snapshot): List.Item.Accessory[] {
-  return [
-    { text: formatDuration(seconds), icon: Icon.Clock, tooltip: "Time" },
-    { text: `${(metres / 1000).toFixed(2)} km`, icon: Icon.Map, tooltip: "Distance" },
-    // Only some treadmills count steps.
-    ...(steps > 0 ? [{ text: `${steps}`, icon: Icon.Footprints, tooltip: "Steps" }] : []),
-    { text: `${kcal} kcal`, icon: Icon.Bolt, tooltip: "Energy" },
-  ];
-}
-
 function presets({ range }: Snapshot): number[] {
   const { presets = "" } = getPreferenceValues<Preferences>();
   return parseSpeeds(presets).filter((speed) => speed >= range.min && speed <= range.max);
-}
-
-function formatDuration(seconds: number): string {
-  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
-  return parts.map((part) => String(part).padStart(2, "0")).join(":");
 }
