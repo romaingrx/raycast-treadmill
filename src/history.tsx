@@ -16,11 +16,10 @@ import { weekChart } from "./raycast/week-chart";
 
 const DEFAULT_GOAL = 10_000;
 
-const read = () => readWalks(environment.supportPath).walks;
+const read = () => ({ walks: readWalks(environment.supportPath).walks, today: dayOf(new Date()) });
 
 export default function Command() {
-  const [walks, setWalks] = useState(read);
-  const today = dayOf(new Date());
+  const [{ walks, today }, setHistory] = useState(read);
   const newestFirst = [...new Set([today, ...walks.map(({ start }) => dayOf(start)).reverse()])];
 
   async function reset() {
@@ -31,7 +30,7 @@ export default function Command() {
     });
     if (!confirmed) return;
     deleteToday(environment.supportPath);
-    setWalks(read());
+    setHistory(read());
   }
 
   return (
@@ -50,7 +49,7 @@ export default function Command() {
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => setWalks(read())}
+                onAction={() => setHistory(read())}
               />
               <Action.CopyToClipboard title="Copy All Walks as CSV" content={toCsv(walks)} />
               {day === today && (
@@ -116,6 +115,6 @@ function weekUntil(day: string): string[] {
 
 const toCsv = (walks: Walk[]): string =>
   [
-    "start,end,steps,metres,seconds,kcal",
+    "start,end,steps,meters,seconds,kcal",
     ...walks.map(({ start, end, steps, metres, seconds, kcal }) => [start, end, steps, metres, seconds, kcal].join()),
   ].join("\n");
