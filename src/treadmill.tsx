@@ -1,7 +1,7 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
 import type { Snapshot } from "./protocol/messages";
 import { statistics } from "./raycast/statistics";
-import { stepsToday } from "./raycast/today";
+import { stepsToday, today } from "./raycast/today";
 import { formatSpeed, parseSpeeds, STEP } from "./raycast/speed";
 import { useTreadmill } from "./raycast/use-treadmill";
 
@@ -49,12 +49,12 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
   const canStart = !moving && !busy;
   return (
     <List>
-      <List.Section title={name} subtitle={stepsToday()}>
+      <List.Section title={name} subtitle="Today">
         <List.Item
           icon={moving ? Icon.Stop : Icon.Play}
           title={moving ? formatSpeed(speed) : "Stopped"}
           subtitle={canStart ? "Press ↵ to start" : "Press ↵ to stop"}
-          accessories={statistics(snapshot)}
+          accessories={statistics(today())}
           actions={
             <ActionPanel>
               {canStart && <StartAction send={send} />}

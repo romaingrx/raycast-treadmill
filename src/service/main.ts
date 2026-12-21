@@ -6,6 +6,7 @@ import { Controller } from "./controller";
 import { NobleAdapter } from "./bluetooth/noble-adapter";
 import { HEALTH_FOLDER } from "../protocol/walks";
 import { sendWalks } from "./health";
+import { SavedPausedSpeed } from "./paused";
 import { record } from "./record";
 import { serve } from "./server";
 
@@ -17,6 +18,7 @@ const [, , folder] = process.argv;
 if (!folder) throw new Error("Give a folder for the walks");
 const controller = new Controller(
   new NobleAdapter(),
+  new SavedPausedSpeed(folder),
   (message) => console.log(new Date().toISOString(), message),
   (counts) => safely(() => record(folder, counts)),
 );

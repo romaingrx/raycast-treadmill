@@ -2,6 +2,7 @@ import type { Counts, Request, Snapshot } from "../protocol/messages";
 import { Belt } from "./belt";
 import type { GattAdapter } from "./bluetooth/gatt";
 import { Connection } from "./connection";
+import type { PausedSpeed } from "./paused";
 
 /** Carries out the requests of the commands. */
 export class Controller {
@@ -10,17 +11,18 @@ export class Controller {
 
   constructor(
     adapter: GattAdapter,
+    pausedSpeed: PausedSpeed,
     log: (message: string) => void = () => {},
     record: (counts: Partial<Counts>) => void = () => {},
   ) {
     this.connection = new Connection(adapter, log);
-    this.belt = new Belt(this.connection);
+    this.belt = new Belt(this.connection, pausedSpeed);
     this.connection.treadmill.on("data", () => record(this.connection.counts));
   }
 
-  /** Whether someone walks, or will go on soon. */
+  /** Whether someone walks. */
   get inUse(): boolean {
-    return this.connection.moving || this.belt.pausedSpeed !== undefined;
+    return this.connection.moving;
   }
 
   async handle(request: Request, treadmillName?: string): Promise<Snapshot> {
