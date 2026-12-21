@@ -5,9 +5,7 @@ import type { Request, Snapshot } from "../protocol/messages";
 import { treadmill } from "./treadmill";
 
 export type Connection =
-  | { status: "connecting" }
-  | { status: "connected"; snapshot: Snapshot }
-  | { status: "failed"; message: string };
+  { status: "connecting" } | { status: "connected"; snapshot: Snapshot } | { status: "failed"; message: string };
 
 /** Follows the treadmill while the window is open. */
 export function useTreadmill() {
