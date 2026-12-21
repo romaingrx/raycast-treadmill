@@ -1,0 +1,264 @@
+import { CH, FTMS_SERVICE, OP } from "ftms-treadmill/protocol";
+import { SimulatorAdapter } from "ftms-treadmill/sim";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { Controller } from "./controller";
+import type { AnyUuid, GattAdapter, GattDevice } from "./gatt";
+import { SETTINGS_SERVICE, unlockFrame } from "./kingsmith-sound";
+
+vi.mock("node:timers/promises", () => ({
+  setTimeout: (ms: number) => new Promise((resolve) => globalThis.setTimeout(resolve, ms)),
+}));
+
+const NAME = "KS-AP-ZF3";
+const COUNTDOWN_MS = 3000;
+const REFUSED = 4;
+
+type Listener = (data: DataView) => void;
+
+interface Quirks {
+  losesReplies?: boolean;
+  /** How many connections never send any data. */
+  deafConnections?: number;
+}
+
+const toDataView = (...bytes: number[]) => new DataView(Uint8Array.from(bytes).buffer);
+
+function standard(uuid: AnyUuid): number {
+  if (typeof uuid === "string") throw new Error(`Unexpected characteristic ${uuid}`);
+  return uuid;
+}
+
+/**
+ * The library's simulator, with the manners of a WalkingPad: it refuses to stop
+ * and to pause during the countdown, and to stop while the belt moves. It drops
+ * the connection when it gets a speed while the belt stands.
+ */
+class WalkingPad implements GattAdapter {
+  readonly kind = "walkingpad";
+  connections = 0;
+  speed = 0;
+  switches = 0x0f;
+  private startedAt = -Infinity;
+  private readonly simulator = new SimulatorAdapter({
+    countdownMs: COUNTDOWN_MS,
+    notifyMs: 100,
+    speedRange: [1, 6, 0.1],
+  });
+
+  constructor(private readonly quirks: Quirks = {}) {}
+
+  availability = () => this.simulator.availability();
+
+  async requestDevice(): Promise<GattDevice> {
+    const deaf = ++this.connections <= (this.quirks.deafConnections ?? 0);
+    const device = await this.simulator.requestDevice();
+    const settings = new SettingsChannel(this);
+    let reply: Listener = () => {};
+
+    const listener = (characteristic: AnyUuid, callback: Listener): Listener => {
+      if (characteristic === CH.control) return (reply = this.quirks.losesReplies ? () => {} : callback);
+      if (characteristic !== CH.treadmillData) return callback;
+      return (data) => {
+        this.speed = data.getUint16(2, true) / 100;
+        const silent = deaf || (settings.unlocked && this.speed === 0);
+        if (!silent) callback(data);
+      };
+    };
+
+    return {
+      name: NAME,
+      get connected() {
+        return device.connected;
+      },
+      connect: () => device.connect(),
+      disconnect: () => device.disconnect(),
+      onDisconnected: (callback) => device.onDisconnected(callback),
+      read: (service, characteristic) => device.read(standard(service), standard(characteristic)),
+      subscribe: async (service, characteristic, callback) => {
+        if (service === SETTINGS_SERVICE) settings.notify = callback;
+        else await device.subscribe(standard(service), standard(characteristic), listener(characteristic, callback));
+      },
+      write: async (service, characteristic, data) => {
+        if (service === SETTINGS_SERVICE) settings.receive(data);
+        else if (data[0] === OP.SET_SPEED && this.speed === 0) device.disconnect();
+        else if (this.refuses(data)) reply(toDataView(OP.RESPONSE, OP.STOP_PAUSE, REFUSED));
+        else await device.write(FTMS_SERVICE, standard(characteristic), data);
+      },
+    };
+  }
+
+  private refuses([op, parameter]: Uint8Array): boolean {
+    if (op === OP.START) this.startedAt = performance.now();
+    if (op !== OP.STOP_PAUSE) return false;
+    const countingDown = performance.now() - this.startedAt < COUNTDOWN_MS;
+    return countingDown || (parameter === 1 && this.speed > 0);
+  }
+}
+
+class SettingsChannel {
+  unlocked = false;
+  notify: Listener = () => {};
+
+  constructor(private readonly pad: { switches: number }) {}
+
+  receive(request: Uint8Array): void {
+    const [command = 0, flags = 0, , first = 0, second = 0] = request;
+    if (command === 0x71) this.unlocked = String(request) === String(unlockFrame(NAME, first));
+    if (!this.unlocked) return;
+    if (command === 0x72 && flags === 1) this.pad.switches = second;
+    const payload = command === 0x72 && flags === 0 ? [1, 0, 0, 0, 8, 0, this.pad.switches, 0] : [];
+    const body = [command, flags | 0x80, payload.length, ...payload];
+    const reply = toDataView(...body, body.reduce((total, byte) => total + byte) & 0xff);
+    setTimeout(() => this.notify(reply), 100);
+  }
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+const elapse = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+/** Lets the time run until the promise settles, and returns how it did. */
+async function settle<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> {
+  let result: PromiseSettledResult<T> | undefined;
+  void Promise.allSettled([promise]).then(([settled]) => (result = settled));
+  while (!result) await elapse(50);
+  return result;
+}
+
+async function walking(speed: number, quirks?: Quirks) {
+  const pad = new WalkingPad(quirks);
+  const controller = new Controller(pad);
+  await settle(controller.handle({ type: "start", speed }));
+  await elapse(15_000);
+  expect(pad.speed).toBe(speed);
+  return { pad, controller };
+}
+
+test("starts slowly, then goes to the speed", async () => {
+  const pad = new WalkingPad();
+  const controller = new Controller(pad);
+  const started = await settle(controller.handle({ type: "start", speed: 4 }));
+  expect(started).toMatchObject({ status: "fulfilled", value: { target: 4 } });
+  expect(pad.speed).toBeLessThanOrEqual(1);
+  await elapse(15_000);
+  expect(pad.speed).toBe(4);
+});
+
+test("starts at the lowest speed when given none, not at the last one", async () => {
+  const { pad, controller } = await walking(5);
+  await settle(controller.handle({ type: "stop" }));
+  await settle(controller.handle({ type: "start" }));
+  await elapse(15_000);
+  expect(pad.speed).toBe(1);
+});
+
+test("a stop brings a moving belt to a standstill", async () => {
+  const { pad, controller } = await walking(5);
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ value: { speed: 0 } });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test.each([0, 500, 1500, 2900])("a stop %i ms into the start holds", async (delay) => {
+  const pad = new WalkingPad();
+  const controller = new Controller(pad);
+  await settle(controller.handle({ type: "status" }));
+  const start = Promise.allSettled([controller.handle({ type: "start", speed: 4 })]);
+  await elapse(delay);
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ status: "fulfilled" });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+  expect(await start).toMatchObject([{ status: "rejected" }]);
+});
+
+test("pressing stop again neither delays it nor connects again", async () => {
+  const { pad, controller } = await walking(3);
+  await settle(controller.disconnect());
+  const began = performance.now();
+  const presses = [];
+  for (let press = 0; press < 5; press++) {
+    presses.push(controller.handle({ type: "stop" }));
+    await elapse(200);
+  }
+  expect(await settle(Promise.all(presses))).toMatchObject({ status: "fulfilled" });
+  expect(performance.now() - began).toBeLessThan(6000);
+  expect(pad.speed).toBe(0);
+  expect(pad.connections).toBe(2);
+});
+
+test("a stop works when the replies get lost", async () => {
+  const { pad, controller } = await walking(3, { losesReplies: true });
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({ status: "fulfilled" });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test("nothing starts the belt while it stops", async () => {
+  const { pad, controller } = await walking(3);
+  const stop = controller.handle({ type: "stop" });
+  await elapse(100);
+  expect(await settle(controller.handle({ type: "start" }))).toMatchObject({ status: "rejected" });
+  expect(await settle(controller.handle({ type: "setSpeed", speed: 5 }))).toMatchObject({ status: "rejected" });
+  await settle(stop);
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test("a speed never starts a belt that stands", async () => {
+  const pad = new WalkingPad();
+  const controller = new Controller(pad);
+  expect(await settle(controller.handle({ type: "setSpeed", speed: 3 }))).toMatchObject({ status: "rejected" });
+  expect(await settle(controller.handle({ type: "changeSpeed", delta: 0.5 }))).toMatchObject({ status: "rejected" });
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test("quick steps add up, to the top speed at most", async () => {
+  const { pad, controller } = await walking(5);
+  await settle(Promise.all([1, 2, 3].map(() => controller.handle({ type: "changeSpeed", delta: 0.5 }))));
+  await elapse(10_000);
+  expect(pad.speed).toBe(6);
+  expect(await settle(controller.handle({ type: "setSpeed", speed: 9 }))).toMatchObject({ status: "rejected" });
+});
+
+test("a stop connects again when the connection gets lost", async () => {
+  const { pad, controller } = await walking(5);
+  const stop = controller.handle({ type: "stop" });
+  await elapse(100);
+  const lost = controller.disconnect();
+  expect(await settle(stop)).toMatchObject({ status: "fulfilled" });
+  await lost;
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});
+
+test("connects again when the treadmill sends nothing", async () => {
+  const pad = new WalkingPad({ deafConnections: 1 });
+  expect(await settle(new Controller(pad).handle({ type: "status" }))).toMatchObject({ value: { speed: 0 } });
+  expect(pad.connections).toBe(2);
+});
+
+test("switches the sound off and on, and leaves the other switches alone", async () => {
+  const pad = new WalkingPad();
+  const controller = new Controller(pad);
+  expect(await settle(controller.handle({ type: "toggleSound" }))).toMatchObject({ value: { sound: false } });
+  expect(pad.switches).toBe(0x0d);
+  expect(await settle(controller.handle({ type: "toggleSound" }))).toMatchObject({ value: { sound: true } });
+  expect(pad.switches).toBe(0x0f);
+  // Works as before afterwards, although the pad sent no data for a while.
+  expect(await settle(controller.handle({ type: "start" }))).toMatchObject({ status: "fulfilled" });
+});
+
+test("does not switch the sound while the belt moves, nor start it meanwhile", async () => {
+  const { pad, controller } = await walking(2);
+  expect(await settle(controller.handle({ type: "toggleSound" }))).toMatchObject({ status: "rejected" });
+  expect(pad.switches).toBe(0x0f);
+  await settle(controller.handle({ type: "stop" }));
+  const toggle = controller.handle({ type: "toggleSound" });
+  await elapse(100);
+  expect(await settle(controller.handle({ type: "start" }))).toMatchObject({ status: "rejected" });
+  await settle(toggle);
+  await elapse(10_000);
+  expect(pad.speed).toBe(0);
+});

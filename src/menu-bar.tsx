@@ -5,7 +5,7 @@ import { formatSpeed } from "./lib/speed";
 
 export default function Command() {
   const { data, isLoading } = usePromise(peek);
-  const speed = data?.reading.speed ?? 0;
+  const speed = data?.speed ?? 0;
   // Nothing in the menu bar while the belt stands still.
   if (!isLoading && speed === 0) return null;
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { Request, Snapshot, treadmill } from "./client";
+import type { Request, Snapshot } from "../shared/protocol";
+import { treadmill } from "./client";
 
 export type Connection =
   { status: "connecting" } | { status: "connected"; snapshot: Snapshot } | { status: "failed"; message: string };
@@ -15,7 +16,7 @@ export function useTreadmill() {
     let timer: NodeJS.Timeout;
     let closed = false;
     async function poll() {
-      const next = await treadmill("status").then(
+      const next = await treadmill({ type: "status" }).then(
         (snapshot): Connection => ({ status: "connected", snapshot }),
         (error: Error): Connection => ({ status: "failed", message: error.message }),
       );

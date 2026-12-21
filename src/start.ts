@@ -6,10 +6,10 @@ import { formatSpeed, parseSpeed } from "./lib/speed";
 export default ({ arguments: { speed } }: LaunchProps<{ arguments: Arguments.Start }>) =>
   run("Starting the treadmill…", async () => {
     if (!speed) {
-      await treadmill("start");
+      await treadmill({ type: "start" });
       return "Treadmill started";
     }
     const target = parseSpeed(speed);
-    await treadmill(`start ${target}`);
+    await treadmill({ type: "start", speed: target });
     return `Treadmill started, going to ${formatSpeed(target)}`;
   });

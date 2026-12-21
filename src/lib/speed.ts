@@ -1,3 +1,6 @@
+/** How much one press of faster or slower changes, in km/h. */
+export const STEP = 0.5;
+
 /** Reads a speed that a person typed, with a point or a comma. */
 export function parseSpeed(text: string): number {
   const speed = toSpeed(text);

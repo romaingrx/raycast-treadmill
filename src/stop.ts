@@ -3,6 +3,6 @@ import { run } from "./lib/run";
 
 export default () =>
   run("Stopping the treadmill…", async () => {
-    await treadmill("stop");
+    await treadmill({ type: "stop" });
     return "Treadmill stopped";
   });

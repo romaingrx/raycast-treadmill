@@ -1,6 +1,7 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { Request, treadmill } from "./client";
+import type { Request } from "../shared/protocol";
+import { treadmill } from "./client";
 import { formatSpeed } from "./speed";
 
 /** Runs a command that has no window, and says how it went. */
@@ -15,6 +16,6 @@ export async function run(title: string, work: () => Promise<string>): Promise<v
 
 export const changeSpeed = (request: () => Request): Promise<void> =>
   run("Changing speed…", async () => {
-    const { target, reading } = await treadmill(request());
-    return `Treadmill at ${formatSpeed(target ?? reading.speed)}`;
+    const { target, speed } = await treadmill(request());
+    return `Treadmill at ${formatSpeed(target ?? speed)}`;
   });

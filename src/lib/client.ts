@@ -1,27 +1,14 @@
 import { spawn } from "node:child_process";
-import { chmodSync } from "node:fs";
+import { once } from "node:events";
 import { connect } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { text } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { environment, getPreferenceValues } from "@raycast/api";
+import { type Request, Response, type Snapshot, SOCKET_PATH } from "../shared/protocol";
 
-/** Mirrors `Request` in helper/Controller.swift. */
-export type Request = "status" | "start" | `start ${number}` | "stop" | "faster" | "slower" | `speed ${number}`;
-
-/** Mirrors `Snapshot` in helper/Controller.swift. Speeds are in km/h. */
-export interface Snapshot {
-  name?: string;
-  reading: { speed: number; metres: number; kcal: number; seconds: number; steps: number };
-  target?: number;
-  minSpeed: number;
-  maxSpeed: number;
-}
-
-type Answer = Snapshot | { error: string };
-
-// Not in the support folder: a socket path can only be 103 characters long.
-const socketPath = join(tmpdir(), "raycast-treadmill.sock");
+const START_ATTEMPTS = 50;
+const RETRY_MS = 100;
 
 /** Sends a request to the helper, starting the helper when it is not running. */
 export async function treadmill(request: Request): Promise<Snapshot> {
@@ -29,42 +16,35 @@ export async function treadmill(request: Request): Promise<Snapshot> {
     try {
       return await exchange(request);
     } catch (error) {
-      if (!isNotRunning(error) || attempt >= 30) throw error;
+      if (!isNotRunning(error) || attempt >= START_ATTEMPTS) throw error;
       if (attempt === 0) startHelper();
-      await sleep(100);
+      await sleep(RETRY_MS);
     }
   }
 }
 
 /** The state, or undefined when the helper has no connection. Never starts it. */
-export const peek = (): Promise<Snapshot | undefined> => exchange("peek").catch(() => undefined);
+export const peek = (): Promise<Snapshot | undefined> => exchange({ type: "peek" }).catch(() => undefined);
 
-function exchange(line: Request | "peek"): Promise<Snapshot> {
-  return new Promise((resolve, reject) => {
-    let json = "";
-    const socket = connect(socketPath, () => socket.write(`${line}\n`));
-    socket.setEncoding("utf8");
-    socket.on("data", (chunk) => (json += chunk));
-    socket.on("error", reject);
-    socket.on("end", () => {
-      // One line per answer: without its end, the helper left halfway.
-      if (!json.endsWith("\n")) return reject(new Error("The treadmill helper stopped"));
-      const answer = JSON.parse(json) as Answer;
-      if ("error" in answer) reject(new Error(answer.error));
-      else resolve(answer);
-    });
-  });
+async function exchange(request: Request): Promise<Snapshot> {
+  const socket = connect(SOCKET_PATH);
+  await once(socket, "connect");
+  socket.write(`${JSON.stringify(request)}\n`);
+  const answer = await text(socket);
+  if (!answer) throw new Error("The treadmill helper stopped");
+  const response = Response.parse(JSON.parse(answer));
+  if (!response.ok) throw new Error(response.error);
+  return response.snapshot;
 }
 
 function isNotRunning(error: unknown): boolean {
   return error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ECONNREFUSED");
 }
 
-function startHelper() {
-  const binary = join(environment.assetsPath, "treadmill");
-  chmodSync(binary, 0o755);
+function startHelper(): void {
   const { name } = getPreferenceValues<Preferences>();
-  const helper = spawn(binary, name ? [socketPath, name] : [socketPath], { detached: true, stdio: "ignore" });
+  const script = join(environment.assetsPath, "helper", "helper.js");
+  const helper = spawn(process.execPath, name ? [script, name] : [script], { detached: true, stdio: "ignore" });
   helper.on("error", console.error);
   helper.unref();
 }

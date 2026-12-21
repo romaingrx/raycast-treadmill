@@ -67,6 +67,12 @@
       ]
     },
     {
+      "name": "toggle-sound",
+      "title": "Toggle Treadmill Sound",
+      "description": "Turn the beeps of a KingSmith treadmill on or off",
+      "mode": "no-view"
+    },
+    {
       "name": "menu-bar",
       "title": "Treadmill in Menu Bar",
       "description": "Show the speed in the menu bar while you walk",
@@ -93,21 +99,27 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.8.2",
-    "@raycast/utils": "^2.3.2"
+    "@raycast/utils": "^2.3.2",
+    "@stoprocent/noble": "^2.8.0",
+    "ftms-treadmill": "^0.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/react": "^19.3.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.4",
     "prettier": "^3.9.10",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "scripts": {
-    "helper": "swiftc -O -target \"$(uname -m)-apple-macosx14.0\" helper/*.swift -o assets/treadmill",
-    "test": "swiftc -target \"$(uname -m)-apple-macosx14.0\" helper/FTMS.swift helper/Treadmill.swift helper/Controller.swift test/*.swift -o /tmp/treadmill-test-$$ && /tmp/treadmill-test-$$",
+    "helper": "esbuild src/helper/main.ts --bundle --platform=node --target=node22 --outfile=assets/helper/helper.js --alias:node-gyp-build=./src/helper/noble-binding.ts --external:@stoprocent/bluetooth-hci-socket --external:dbus-next --log-level=warning && cp node_modules/@stoprocent/noble/prebuilds/darwin-x64+arm64/node.napi.node assets/helper/noble.node",
     "build": "npm run helper && ray build",
     "dev": "npm run helper && ray develop",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix"
   }

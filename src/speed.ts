@@ -3,4 +3,4 @@ import { changeSpeed } from "./lib/run";
 import { parseSpeed } from "./lib/speed";
 
 export default ({ arguments: { speed } }: LaunchProps<{ arguments: Arguments.Speed }>) =>
-  changeSpeed(() => `speed ${parseSpeed(speed)}`);
+  changeSpeed(() => ({ type: "setSpeed", speed: parseSpeed(speed) }));

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, List } from "@raycast/api";
-import { Snapshot } from "./lib/client";
-import { formatSpeed, parseSpeeds } from "./lib/speed";
+import type { Snapshot } from "./shared/protocol";
+import { formatSpeed, parseSpeeds, STEP } from "./lib/speed";
 import { useTreadmill } from "./lib/use-treadmill";
 
 type Send = ReturnType<typeof useTreadmill>["send"];
@@ -41,8 +41,8 @@ export default function Command() {
 }
 
 function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean; send: Send }) {
-  const { name, reading } = snapshot;
-  const moving = reading.speed > 0;
+  const { name, speed } = snapshot;
+  const moving = speed > 0;
   // While a start or a stop is under way, Enter must never start the belt.
   const canStart = !moving && !busy;
   return (
@@ -50,32 +50,33 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
       <List.Section title={name}>
         <List.Item
           icon={moving ? Icon.Stop : Icon.Play}
-          title={moving ? formatSpeed(reading.speed) : "Stopped"}
+          title={moving ? formatSpeed(speed) : "Stopped"}
           subtitle={canStart ? "Press ↵ to start" : "Press ↵ to stop"}
-          accessories={statistics(reading)}
+          accessories={statistics(snapshot)}
           actions={
             <ActionPanel>
               {canStart && <StartAction send={send} />}
               <StopAction send={send} />
               {moving && <StepActions send={send} />}
+              {canStart && <SoundAction send={send} />}
             </ActionPanel>
           }
         />
       </List.Section>
       <List.Section title="Presets">
-        {presets(snapshot).map((speed) => (
+        {presets(snapshot).map((preset) => (
           <List.Item
-            key={speed}
+            key={preset}
             icon={Icon.Gauge}
-            title={formatSpeed(speed)}
+            title={formatSpeed(preset)}
             actions={
               <ActionPanel>
                 {(moving || canStart) && (
                   <Action
-                    title={`${moving ? "Go to" : "Start at"} ${formatSpeed(speed)}`}
+                    title={`${moving ? "Go to" : "Start at"} ${formatSpeed(preset)}`}
                     icon={Icon.Gauge}
                     onAction={() =>
-                      send(moving ? `speed ${speed}` : `start ${speed}`, `Going to ${formatSpeed(speed)}…`)
+                      send({ type: moving ? "setSpeed" : "start", speed: preset }, `Going to ${formatSpeed(preset)}…`)
                     }
                   />
                 )}
@@ -91,7 +92,7 @@ function Controls({ snapshot, busy, send }: { snapshot: Snapshot; busy: boolean;
 }
 
 const StartAction = ({ send }: { send: Send }) => (
-  <Action title="Start" icon={Icon.Play} onAction={() => send("start", "Starting…")} />
+  <Action title="Start" icon={Icon.Play} onAction={() => send({ type: "start" }, "Starting…")} />
 );
 
 const StopAction = ({ send }: { send: Send }) => (
@@ -99,7 +100,16 @@ const StopAction = ({ send }: { send: Send }) => (
     title="Stop"
     icon={Icon.Stop}
     shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
-    onAction={() => send("stop", "Stopping…")}
+    onAction={() => send({ type: "stop" }, "Stopping…")}
+  />
+);
+
+const SoundAction = ({ send }: { send: Send }) => (
+  <Action
+    title="Toggle Sound"
+    icon={Icon.SpeakerOn}
+    shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+    onAction={() => send({ type: "toggleSound" }, "Switching the sound…")}
   />
 );
 
@@ -109,18 +119,18 @@ const StepActions = ({ send }: { send: Send }) => (
       title="Faster"
       icon={Icon.ChevronUp}
       shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-      onAction={() => send("faster", "Going faster…")}
+      onAction={() => send({ type: "changeSpeed", delta: STEP }, "Going faster…")}
     />
     <Action
       title="Slower"
       icon={Icon.ChevronDown}
       shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-      onAction={() => send("slower", "Slowing down…")}
+      onAction={() => send({ type: "changeSpeed", delta: -STEP }, "Slowing down…")}
     />
   </>
 );
 
-function statistics({ seconds, metres, steps, kcal }: Snapshot["reading"]): List.Item.Accessory[] {
+function statistics({ seconds, metres, steps, kcal }: Snapshot): List.Item.Accessory[] {
   return [
     { text: formatDuration(seconds), icon: Icon.Clock, tooltip: "Time" },
     { text: `${(metres / 1000).toFixed(2)} km`, icon: Icon.Map, tooltip: "Distance" },
@@ -130,9 +140,9 @@ function statistics({ seconds, metres, steps, kcal }: Snapshot["reading"]): List
   ];
 }
 
-function presets({ minSpeed, maxSpeed }: Snapshot): number[] {
+function presets({ range }: Snapshot): number[] {
   const { presets = "" } = getPreferenceValues<Preferences>();
-  return parseSpeeds(presets).filter((speed) => speed >= minSpeed && speed <= maxSpeed);
+  return parseSpeeds(presets).filter((speed) => speed >= range.min && speed <= range.max);
 }
 
 function formatDuration(seconds: number): string {

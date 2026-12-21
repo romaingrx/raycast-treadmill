@@ -1,0 +1,42 @@
+// What the Raycast commands and the helper say to each other: one JSON request
+// per connection, one JSON response back. All speeds are in km/h.
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+
+export const Request = z.discriminatedUnion("type", [
+  /** The state, without connecting or keeping the helper alive. */
+  z.object({ type: z.literal("peek") }),
+  z.object({ type: z.literal("status") }),
+  /** At the lowest speed, unless given one. */
+  z.object({ type: z.literal("start"), speed: z.number().positive().optional() }),
+  z.object({ type: z.literal("stop") }),
+  z.object({ type: z.literal("setSpeed"), speed: z.number().positive() }),
+  z.object({ type: z.literal("changeSpeed"), delta: z.number() }),
+  z.object({ type: z.literal("toggleSound") }),
+]);
+export type Request = z.infer<typeof Request>;
+
+export const Snapshot = z.object({
+  name: z.string().optional(),
+  speed: z.number(),
+  /** Where the belt is going, while it ramps. */
+  target: z.number().optional(),
+  range: z.object({ min: z.number(), max: z.number() }),
+  metres: z.number(),
+  seconds: z.number(),
+  kcal: z.number(),
+  steps: z.number(),
+  /** Whether the pad beeps. Only known right after switching it. */
+  sound: z.boolean().optional(),
+});
+export type Snapshot = z.infer<typeof Snapshot>;
+
+export const Response = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), snapshot: Snapshot }),
+  z.object({ ok: z.literal(false), error: z.string() }),
+]);
+export type Response = z.infer<typeof Response>;
+
+// Not in Raycast's support folder: a socket path can only be 103 characters long.
+export const SOCKET_PATH = join(tmpdir(), "raycast-treadmill.sock");
