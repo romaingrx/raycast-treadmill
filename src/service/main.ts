@@ -13,7 +13,6 @@ import { serve } from "./server";
 // A treadmill takes one connection at a time, and its phone app may want it.
 const IDLE_MS = 120_000;
 const SEND_EVERY_MS = 30_000;
-const KEEP_AWAKE_EVERY_MS = 60_000;
 
 const [, , folder] = process.argv;
 if (!folder) throw new Error("Give a folder for the walks");
@@ -24,7 +23,6 @@ const controller = new Controller(
   (counts) => safely(() => record(folder, counts)),
 );
 setInterval(() => safely(() => sendWalks(folder, HEALTH_FOLDER)), SEND_EVERY_MS);
-setInterval(() => controller.keepAwake(), KEEP_AWAKE_EVERY_MS);
 
 /** Counting must never get in the way of a stop. */
 function safely(work: () => void): void {

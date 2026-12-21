@@ -18,8 +18,8 @@ const COUNTDOWN_MS = 6000;
 const SPEED_UP_MS = 4000;
 const SETTLED_MS = 1000;
 const RESULT_OK = 1;
-/** A pause that takes longer is over: the treadmill may sleep, and its phone app may connect. */
-const KEEP_AWAKE_MS = 60 * 60_000;
+/** After a longer pause, a WalkingPad sleeps with its Bluetooth off, whatever it is sent. */
+const PAUSE_MS = 20 * 60_000;
 
 /** Moves the belt. A stop overrides everything else. */
 export class Belt {
@@ -44,17 +44,7 @@ export class Belt {
   /** Whether someone paused, and will likely go on soon. */
   get paused(): boolean {
     const pause = this.lastPause.get();
-    return pause !== undefined && Date.now() - Date.parse(pause.at) < KEEP_AWAKE_MS;
-  }
-
-  /**
-   * A paused pad ends the session after some minutes, and then switches its
-   * Bluetooth off. Another pause changes nothing on a belt that stands, but tells
-   * the pad that someone is there.
-   */
-  keepAwake(): void {
-    if (this.paused && this.connection.linked && !this.connection.moving && !this.busy)
-      void this.connection.treadmill.pause();
+    return pause !== undefined && Date.now() - Date.parse(pause.at) < PAUSE_MS;
   }
 
   /** Where the belt is going. Undefined once it is there, as the remote can change the speed too. */

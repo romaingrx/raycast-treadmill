@@ -31,7 +31,7 @@ In the service:
 - `record.ts` keeps the walks, and `health.ts` puts them in iCloud for the iPhone.
 - `kingsmith/` covers what KingSmith pads do their own way.
 
-The first command starts the service. It leaves two minutes after a stop, or an hour after a pause. Its log is `service.log` in `~/Library/Application Support/com.raycast.macos/extensions/treadmill/`.
+The first command starts the service. It leaves two minutes after a stop, or 20 minutes after a pause, when a WalkingPad goes to sleep. Its log is `service.log` in `~/Library/Application Support/com.raycast.macos/extensions/treadmill/`.
 
 A Mac cannot write to Apple Health. So each walk goes as a file to the `Treadmill` folder of Shortcuts in iCloud Drive, about a minute after it ends. The shortcut on the iPhone logs it, then deletes the file.
 

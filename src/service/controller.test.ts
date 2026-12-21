@@ -50,7 +50,6 @@ class WalkingPad implements GattAdapter {
   name: string | undefined;
   readonly searches: (string | undefined)[] = [];
   connections = 0;
-  pauses = 0;
   speed = 0;
   switches = 0x0f;
   loseLink = () => {};
@@ -123,7 +122,6 @@ class WalkingPad implements GattAdapter {
   private refuses([op, parameter]: Uint8Array): boolean {
     if (op === OP.START) this.startedAt = performance.now();
     if (op !== OP.STOP_PAUSE) return false;
-    if (parameter === 2) this.pauses++;
     const countingDown = performance.now() - this.startedAt < COUNTDOWN_MS;
     const refused = countingDown || (parameter === 1 && this.speed > 0);
     if (parameter === 1 && !refused) this.end();
@@ -470,22 +468,11 @@ test("a start goes back to the speed when the service and the treadmill forgot t
   expect(pad.speed).toBe(4);
 });
 
-test("a pause keeps the treadmill awake for an hour, and never touches a belt that moves", async () => {
-  const { pad, controller } = await walking(3);
-  controller.keepAwake();
-  await elapse(3000);
-  expect(pad.speed).toBe(3);
-
+test("stays connected during a pause, but not for longer than the treadmill is awake", async () => {
+  const { controller } = await walking(3);
   await settle(controller.handle({ type: "pause" }));
-  const heard = pad.pauses;
-  controller.keepAwake();
-  await elapse(1000);
-  expect(pad.pauses).toBe(heard + 1);
+  await elapse(19 * 60_000);
   expect(controller.inUse).toBe(true);
-
-  await elapse(61 * 60_000);
-  controller.keepAwake();
-  await elapse(1000);
-  expect(pad.pauses).toBe(heard + 1);
+  await elapse(2 * 60_000);
   expect(controller.inUse).toBe(false);
 });

@@ -26,11 +26,6 @@ export class Controller implements Treadmill {
     return this.connection.moving || this.belt.paused;
   }
 
-  /** Call it every minute. */
-  keepAwake(): void {
-    this.belt.keepAwake();
-  }
-
   async handle(request: Request, treadmillName?: string): Promise<Snapshot> {
     if (request.type !== "peek") this.connection.choose(treadmillName);
     return (await this.carryOut(request.type, request)) ?? this.snapshot();
