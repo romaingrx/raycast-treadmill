@@ -27,8 +27,14 @@ export class Connection {
   private soundSwitch: Promise<boolean> | undefined;
   private isLinked = false;
 
-  constructor(adapter: GattAdapter, log: (message: string) => void) {
-    this.adapter = new KingSmithAdapter(adapter);
+  /** The name that the current connection was made for. */
+  private connectedFor: string | undefined;
+
+  constructor(
+    private readonly gatt: GattAdapter,
+    log: (message: string) => void,
+  ) {
+    this.adapter = new KingSmithAdapter(gatt);
     this.treadmill.on("data", (data) => this.receive(data));
     this.treadmill.on("log", log);
     this.treadmill.on("notice", (notice) => log(JSON.stringify(notice)));
@@ -38,6 +44,11 @@ export class Connection {
       this.isLinked = false;
       this.reading = undefined;
     });
+  }
+
+  /** Takes effect with the next connect. */
+  choose(name: string | undefined): void {
+    this.gatt.name = name;
   }
 
   get linked(): boolean {
@@ -72,7 +83,10 @@ export class Connection {
   async connect(): Promise<void> {
     // It ends the connection, and the pad is silent until then.
     await this.soundSwitch?.catch(() => {});
-    if (this.linked && this.reading && performance.now() - this.reading.at < SILENT_MS) return;
+    const answers = this.linked && this.reading && performance.now() - this.reading.at < SILENT_MS;
+    // Another treadmill was chosen, but one that moves must stay within reach of a stop.
+    const isChosen = this.moving || this.connectedFor === this.gatt.name;
+    if (answers && isChosen) return;
     this.connecting ??= this.establish().finally(() => (this.connecting = undefined));
     return this.connecting;
   }
@@ -82,6 +96,7 @@ export class Connection {
     // KingSmith pads sometimes ignore the subscriptions of a new connection.
     for (let attempt = 0; attempt < CONNECT_ATTEMPTS; attempt++) {
       this.reading = undefined;
+      this.connectedFor = this.gatt.name;
       const { deviceName } = await this.treadmill.connect(this.adapter);
       this.isLinked = this.treadmill.state.connected; // It may be gone again.
       this.deviceName = deviceName;

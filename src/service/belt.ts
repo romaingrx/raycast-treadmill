@@ -7,6 +7,7 @@ import { waitUntil } from "./wait";
 
 const START_TIMEOUT_MS = 15_000;
 const STOP_TIMEOUT_MS = 45_000;
+const RECONNECT_MS = 10_000;
 const RAMP_DOWN_MS = 12_000;
 const REPLY_MS = 1000;
 const RETRY_MS = 200;
@@ -22,7 +23,11 @@ export class Belt {
   private starting: AbortController | undefined;
   private stopping: Promise<void> | undefined;
 
-  constructor(private readonly connection: Connection) {}
+  private wasMoving = false;
+
+  constructor(private readonly connection: Connection) {
+    connection.treadmill.on("data", () => this.forgetSpeedAtStandstill());
+  }
 
   /** Whether a start or a stop is under way. */
   get busy(): boolean {
@@ -50,6 +55,7 @@ export class Belt {
     try {
       await this.connection.connect();
       starting.signal.throwIfAborted();
+      if (this.slowingDown) throw new Error("The belt is still stopping");
       if (this.connection.moving) {
         if (speed !== undefined) this.connection.treadmill.setSpeed(this.checked(speed));
         return;
@@ -104,7 +110,8 @@ export class Belt {
       try {
         await this.connection.connect();
       } catch (error) {
-        if (++failures === CONNECT_ATTEMPTS) throw error;
+        // After a long search, the person must know at once to use the remote.
+        if (++failures === CONNECT_ATTEMPTS || performance.now() - asked > RECONNECT_MS) throw error;
         continue;
       }
       if (
@@ -123,9 +130,26 @@ export class Belt {
     throw new Error("The belt did NOT stop");
   }
 
+  /** Someone stopped it with the remote, and it still moves. */
+  private get slowingDown(): boolean {
+    return this.connection.moving && this.connection.treadmill.state.belt === "stopping";
+  }
+
+  /**
+   * The library keeps the last speed when someone stops the belt with the remote
+   * and the pad does not say so. The next start with the remote would then speed
+   * up to it. A pause makes the library forget, and changes nothing on a belt
+   * that stands.
+   */
+  private forgetSpeedAtStandstill(): void {
+    const { moving } = this.connection;
+    if (this.wasMoving && !moving && !this.busy) void this.connection.treadmill.pause();
+    this.wasMoving = moving;
+  }
+
   private async adjust(speed: () => number): Promise<void> {
     await this.connection.connect();
-    if (this.stopping || !this.connection.moving) throw new Error("The belt is not running");
+    if (this.stopping || this.slowingDown || !this.connection.moving) throw new Error("The belt is not running");
     this.connection.treadmill.setSpeed(speed());
   }
 

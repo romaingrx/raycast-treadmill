@@ -69,7 +69,7 @@ export async function toggleSound(device: GattDevice, name: string): Promise<boo
 
   await exchange(unlockFrame(name, Math.floor(Math.random() * 255)));
   const switches = parseSwitches(await exchange(GET_PROPERTIES)) ^ SOUND_BIT;
-  await exchange(setSwitchesFrame(switches));
+  await exchange(setSwitchesFrame(switches)).catch(() => {}); // Answers get lost: what it says next counts.
   if (parseSwitches(await exchange(GET_PROPERTIES)) !== switches)
     throw new Error("The treadmill kept its sound as it was");
   return (switches & SOUND_BIT) !== 0;

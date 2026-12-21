@@ -17,6 +17,10 @@ type Listener = (data: DataView) => void;
 
 interface Quirks {
   losesReplies?: boolean;
+  /** Does not say when someone uses the remote. */
+  hidesStatus?: boolean;
+  /** How long a search takes that finds nothing. */
+  hidesAfterMs?: number;
   /** Says yes to a start, but does not move. */
   staysStill?: boolean;
   /** How many times connecting fails, after the first time. */
@@ -39,6 +43,8 @@ function standard(uuid: AnyUuid): number {
  */
 class WalkingPad implements GattAdapter {
   readonly kind = "walkingpad";
+  name: string | undefined;
+  readonly searches: (string | undefined)[] = [];
   connections = 0;
   speed = 0;
   switches = 0x0f;
@@ -57,6 +63,11 @@ class WalkingPad implements GattAdapter {
   availability = () => this.simulator.availability();
 
   async requestDevice(): Promise<GattDevice> {
+    this.searches.push(this.name);
+    if (this.connections > 0 && this.quirks.hidesAfterMs) {
+      await new Promise((resolve) => setTimeout(resolve, this.quirks.hidesAfterMs));
+      throw new Error("No treadmill found");
+    }
     const deaf = ++this.connections <= (this.quirks.deafConnections ?? 0);
     const device = await this.simulator.requestDevice();
     const settings = new SettingsChannel(this);
@@ -66,7 +77,7 @@ class WalkingPad implements GattAdapter {
 
     const listener = (characteristic: AnyUuid, callback: Listener): Listener => {
       if (characteristic === CH.control) return (reply = this.quirks.losesReplies ? () => {} : callback);
-      if (characteristic !== CH.treadmillData) return callback;
+      if (characteristic !== CH.treadmillData) return this.quirks.hidesStatus ? () => {} : callback;
       return (data) => {
         this.speed = data.getUint16(2, true) / 100;
         const silent = deaf || (settings.unlocked && this.speed === 0);
@@ -330,4 +341,48 @@ test("a start that loses its connection stops the belt again", async () => {
   expect(await settle(start)).toMatchObject({ status: "rejected" });
   await elapse(10_000);
   expect(pad.speed).toBe(0);
+});
+
+const PAUSE = [OP.STOP_PAUSE, 2];
+
+test.each([
+  { quirks: {}, request: { type: "setSpeed", speed: 5 } },
+  { quirks: {}, request: { type: "start", speed: 5 } },
+  { quirks: { hidesStatus: true }, request: { type: "setSpeed", speed: 5 } },
+  { quirks: { hidesStatus: true }, request: { type: "changeSpeed", delta: 0.5 } },
+  { quirks: { hidesStatus: true }, request: { type: "status" } },
+] as const)(
+  "$request.type while the remote stops the belt does not speed up the next start",
+  async ({ quirks, request }) => {
+    const { pad, controller } = await walking(4, quirks);
+    await settle(pad.remote(...PAUSE));
+    await elapse(300);
+    await settle(controller.handle(request));
+    await elapse(20_000);
+    expect(pad.speed).toBe(0);
+    await settle(pad.remote(OP.START));
+    await elapse(COUNTDOWN_MS + 500);
+    await settle(pad.remote(...setSpeed(2)));
+    await elapse(20_000);
+    expect(pad.speed).toBe(2);
+  },
+);
+
+test("a stop that finds no treadmill says so after one search", async () => {
+  const { pad, controller } = await walking(5, { hidesAfterMs: 25_000 });
+  pad.loseLink();
+  const began = performance.now();
+  expect(await settle(controller.handle({ type: "stop" }))).toMatchObject({
+    reason: { message: "No treadmill found. Use the remote to stop." },
+  });
+  expect(performance.now() - began).toBeLessThan(26_000);
+});
+
+test("changes to the treadmill with another name, but not while the belt moves", async () => {
+  const { pad, controller } = await walking(3);
+  await settle(controller.handle({ type: "status" }, "other"));
+  expect(pad.searches).toEqual([undefined]);
+  await settle(controller.handle({ type: "stop" }, "other"));
+  await settle(controller.handle({ type: "status" }, "other"));
+  expect(pad.searches).toEqual([undefined, "other"]);
 });

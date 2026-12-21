@@ -17,7 +17,8 @@ export class Controller {
     return this.connection.moving;
   }
 
-  async handle(request: Request): Promise<Snapshot> {
+  async handle(request: Request, treadmillName?: string): Promise<Snapshot> {
+    if (request.type !== "peek") this.connection.choose(treadmillName);
     switch (request.type) {
       case "peek":
         break;

@@ -23,14 +23,14 @@ async function ask(line: string): Promise<unknown> {
 }
 
 test("the bundled service starts and answers", async () => {
-  const answer = await vi.waitFor(() => ask('{"type":"peek"}'), { timeout: 4000 });
+  const answer = await vi.waitFor(() => ask('{"request":{"type":"peek"}}'), { timeout: 4000 });
   expect(answer).toEqual({ ok: false, error: "Not connected to a treadmill" });
-  expect(await ask('{"type":"jump"}')).toMatchObject({ ok: false });
+  expect(await ask('{"request":{"type":"jump"}}')).toMatchObject({ ok: false });
 });
 
 test("only one service stays, however many start at once", async () => {
   await vi.waitFor(() => expect(services.filter(({ exitCode }) => exitCode === null)).toHaveLength(1), {
     timeout: 4000,
   });
-  expect(await ask('{"type":"peek"}')).toMatchObject({ ok: false });
+  expect(await ask('{"request":{"type":"peek"}}')).toMatchObject({ ok: false });
 });

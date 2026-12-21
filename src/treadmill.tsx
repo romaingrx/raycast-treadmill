@@ -100,7 +100,7 @@ const StopAction = ({ send }: { send: Send }) => (
     title="Stop"
     icon={Icon.Stop}
     shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
-    onAction={() => send({ type: "stop" }, "Stopping…")}
+    onAction={() => send({ type: "stop" }, "Stopping, or use the remote…")}
   />
 );
 

@@ -11,5 +11,7 @@ export interface GattDevice extends BleDevice {
 }
 
 export interface GattAdapter extends BleAdapter {
+  /** Only look for the device with this name. */
+  name: string | undefined;
   requestDevice(services: AnyUuid[]): Promise<GattDevice>;
 }

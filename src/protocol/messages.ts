@@ -17,6 +17,13 @@ export const Request = z.discriminatedUnion("type", [
 ]);
 export type Request = z.infer<typeof Request>;
 
+export const Message = z.object({
+  request: Request,
+  /** Only control the treadmill with this Bluetooth name. */
+  treadmillName: z.string().optional(),
+});
+export type Message = z.infer<typeof Message>;
+
 export const Snapshot = z.object({
   name: z.string().optional(),
   speed: z.number(),

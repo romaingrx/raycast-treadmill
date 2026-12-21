@@ -13,9 +13,10 @@ const RESTART_EVERY = 10;
 
 /** Sends a request to the service, starting the service when it is not running. */
 export async function treadmill(request: Request): Promise<Snapshot> {
+  const { name } = getPreferenceValues<Preferences>();
   for (let attempt = 0; ; attempt++) {
     try {
-      return await exchange(request);
+      return await exchange({ request, treadmillName: name || undefined });
     } catch (error) {
       if (!isNotRunning(error) || attempt >= START_ATTEMPTS) throw error;
       if (attempt % RESTART_EVERY === 0) startService();
@@ -25,14 +26,13 @@ export async function treadmill(request: Request): Promise<Snapshot> {
 }
 
 /** The state, or undefined when the service has no connection. Never starts it. */
-export const peek = (): Promise<Snapshot | undefined> => exchange({ type: "peek" }).catch(() => undefined);
+export const peek = (): Promise<Snapshot | undefined> => exchange({ request: { type: "peek" } }).catch(() => undefined);
 
 function startService(): void {
-  const { name } = getPreferenceValues<Preferences>();
   const script = join(environment.assetsPath, "service", "service.js");
   mkdirSync(environment.supportPath, { recursive: true });
   const log = openSync(join(environment.supportPath, "service.log"), "a");
-  const service = spawn(process.execPath, name ? [script, name] : [script], {
+  const service = spawn(process.execPath, [script], {
     detached: true,
     stdio: ["ignore", log, log],
   });

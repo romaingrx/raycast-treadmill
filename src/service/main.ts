@@ -1,7 +1,7 @@
 // Keeps the Bluetooth connection between commands, so that they take effect at
-// once. Usage: node service.js [<Bluetooth name>]
+// once. Usage: node service.js
 import { setTimeout as sleep } from "node:timers/promises";
-import { Request, type Response, SOCKET_PATH } from "../protocol/messages";
+import { Message, type Response, SOCKET_PATH } from "../protocol/messages";
 import { Controller } from "./controller";
 import { NobleAdapter } from "./bluetooth/noble-adapter";
 import { serve } from "./server";
@@ -9,18 +9,16 @@ import { serve } from "./server";
 // A treadmill takes one connection at a time, and its phone app may want it.
 const IDLE_MS = 120_000;
 
-const controller = new Controller(new NobleAdapter(process.argv[2]), (message) =>
-  console.log(new Date().toISOString(), message),
-);
+const controller = new Controller(new NobleAdapter(), (message) => console.log(new Date().toISOString(), message));
 let lastActive = performance.now();
 let pending = 0;
 
 async function respond(line: string): Promise<Response> {
   pending++;
   try {
-    const request = Request.parse(JSON.parse(line));
+    const { request, treadmillName } = Message.parse(JSON.parse(line));
     if (request.type !== "peek") lastActive = performance.now();
-    return { ok: true, snapshot: await controller.handle(request) };
+    return { ok: true, snapshot: await controller.handle(request, treadmillName) };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   } finally {

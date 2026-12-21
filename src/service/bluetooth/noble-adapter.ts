@@ -19,8 +19,8 @@ const toDataView = (data: Buffer): DataView => new DataView(data.buffer, data.by
 export class NobleAdapter implements GattAdapter {
   readonly kind = "noble";
 
-  /** Takes the first treadmill it finds, unless it is given a name. */
-  constructor(private readonly name?: string) {}
+  /** Without one, it takes the first treadmill it finds. */
+  name: string | undefined;
 
   async availability(): Promise<BleAvailability> {
     return noble.state === "poweredOn" ? { ok: true } : { ok: false, reason: "no-adapter" };
@@ -129,7 +129,7 @@ class NobleDevice implements GattDevice {
 
   async write(service: AnyUuid, characteristic: AnyUuid, data: Uint8Array): Promise<void> {
     const found = this.find(service, characteristic);
-    await found.writeAsync(Buffer.from(data), !found.properties.includes("write"));
+    await withTimeout(found.writeAsync(Buffer.from(data), !found.properties.includes("write")), ANSWER_MS);
   }
 
   private find(service: AnyUuid, characteristic: AnyUuid): Characteristic {
