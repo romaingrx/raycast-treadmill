@@ -38,9 +38,13 @@ export class Controller {
   private stopping: Promise<void> | undefined;
   private switchingSound = false;
 
-  constructor(adapter: GattAdapter) {
+  constructor(adapter: GattAdapter, log: (message: string) => void = () => {}) {
     this.adapter = new KingSmithAdapter(adapter);
     this.treadmill.on("data", (data) => this.receive(data));
+    this.treadmill.on("log", log);
+    this.treadmill.on("notice", (notice) => log(JSON.stringify(notice)));
+    this.treadmill.on("controlResponse", ({ requestOp, result }) => log(`command ${requestOp} answered ${result}`));
+    this.treadmill.on("machineStatus", ({ hex }) => log(`status ${hex}`));
     this.treadmill.on("disconnected", () => (this.reading = undefined));
   }
 
@@ -115,7 +119,10 @@ export class Controller {
       const sent = await this.treadmill.start();
       starting.signal.throwIfAborted();
       const started = sent && (await waitUntil(() => this.speed >= MOVING_KMH, START_TIMEOUT_MS, starting.signal));
-      if (!started) throw new Error("The belt did not start");
+      if (started) return;
+      // Or it would speed up to what was asked for whenever someone starts it with the remote.
+      await this.treadmill.stop();
+      throw new Error("The belt did not start");
     } finally {
       this.starting = undefined;
     }

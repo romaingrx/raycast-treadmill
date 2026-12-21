@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
@@ -44,7 +45,13 @@ function isNotRunning(error: unknown): boolean {
 function startHelper(): void {
   const { name } = getPreferenceValues<Preferences>();
   const script = join(environment.assetsPath, "helper", "helper.js");
-  const helper = spawn(process.execPath, name ? [script, name] : [script], { detached: true, stdio: "ignore" });
+  mkdirSync(environment.supportPath, { recursive: true });
+  const log = openSync(join(environment.supportPath, "helper.log"), "a");
+  const helper = spawn(process.execPath, name ? [script, name] : [script], {
+    detached: true,
+    stdio: ["ignore", log, log],
+  });
+  closeSync(log);
   helper.on("error", console.error);
   helper.unref();
 }

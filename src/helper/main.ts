@@ -9,7 +9,9 @@ import { serve } from "./server";
 // A treadmill takes one connection at a time, and its phone app may want it.
 const IDLE_MS = 120_000;
 
-const controller = new Controller(new NobleAdapter(process.argv[2]));
+const controller = new Controller(new NobleAdapter(process.argv[2]), (message) =>
+  console.log(new Date().toISOString(), message),
+);
 let lastActive = performance.now();
 
 async function respond(line: string): Promise<Response> {

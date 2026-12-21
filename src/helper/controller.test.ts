@@ -17,6 +17,8 @@ type Listener = (data: DataView) => void;
 
 interface Quirks {
   losesReplies?: boolean;
+  /** Says yes to a start, but does not move. */
+  staysStill?: boolean;
   /** How many connections never send any data. */
   deafConnections?: number;
 }
@@ -82,6 +84,7 @@ class WalkingPad implements GattAdapter {
         if (service === SETTINGS_SERVICE) settings.receive(data);
         else if (data[0] === OP.SET_SPEED && this.speed === 0) device.disconnect();
         else if (this.refuses(data)) reply(toDataView(OP.RESPONSE, OP.STOP_PAUSE, REFUSED));
+        else if (data[0] === OP.START && this.quirks.staysStill) reply(toDataView(OP.RESPONSE, OP.START, 1));
         else await device.write(FTMS_SERVICE, standard(characteristic), data);
       },
     };
@@ -261,4 +264,11 @@ test("does not switch the sound while the belt moves, nor start it meanwhile", a
   await settle(toggle);
   await elapse(10_000);
   expect(pad.speed).toBe(0);
+});
+
+test("a start that failed leaves no speed behind for the next one", async () => {
+  const controller = new Controller(new WalkingPad({ staysStill: true }));
+  expect(await settle(controller.handle({ type: "start", speed: 3 }))).toMatchObject({ status: "rejected" });
+  const { target } = await controller.handle({ type: "peek" });
+  expect(target).toBeUndefined();
 });
