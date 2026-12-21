@@ -39,7 +39,7 @@ Give the ones you use most a hotkey in Raycast's settings.
 - **Keep the remote or the safety key at hand.** Bluetooth can drop, and this is not a safety control.
 - It uses the first treadmill it finds. Where there can be more than one, set yours in the extension's **Bluetooth Name** setting.
 - A treadmill takes one connection at a time. Close its phone app first.
-- The first command takes a few seconds to connect. A small service then keeps the connection, and leaves two minutes after the belt has stopped.
+- The first command takes a few seconds to connect. A small service then keeps the connection. It leaves two minutes after a stop, or an hour after a pause, and tries to keep the treadmill awake until then.
 - The numbers in **Treadmill** are for today, and add up over all pauses and stops. What you walk without Raycast connected counts too, if it connects before the treadmill starts a new session.
 - To stay connected, open **Treadmill in Menu Bar** once and turn on **Keep Connected** in its settings. The phone app cannot connect then. A treadmill that sleeps may switch its Bluetooth off: wake it with the remote, and it connects again within a minute or so.
 

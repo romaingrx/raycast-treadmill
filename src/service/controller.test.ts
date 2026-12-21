@@ -6,7 +6,7 @@ import { SimulatorAdapter } from "ftms-treadmill/sim";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Controller } from "./controller";
 import type { AnyUuid, GattAdapter, GattDevice } from "./bluetooth/gatt";
-import { SavedPausedSpeed } from "./paused";
+import { SavedPause } from "./paused";
 import { SETTINGS_SERVICE, unlockFrame } from "./kingsmith/sound";
 
 vi.mock("node:timers/promises", () => ({
@@ -50,6 +50,7 @@ class WalkingPad implements GattAdapter {
   name: string | undefined;
   readonly searches: (string | undefined)[] = [];
   connections = 0;
+  pauses = 0;
   speed = 0;
   switches = 0x0f;
   loseLink = () => {};
@@ -122,6 +123,7 @@ class WalkingPad implements GattAdapter {
   private refuses([op, parameter]: Uint8Array): boolean {
     if (op === OP.START) this.startedAt = performance.now();
     if (op !== OP.STOP_PAUSE) return false;
+    if (parameter === 2) this.pauses++;
     const countingDown = performance.now() - this.startedAt < COUNTDOWN_MS;
     const refused = countingDown || (parameter === 1 && this.speed > 0);
     if (parameter === 1 && !refused) this.end();
@@ -151,11 +153,11 @@ class SettingsChannel {
 }
 
 let folder: string;
-let pausedSpeed: SavedPausedSpeed;
+let lastPause: SavedPause;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(2026, 0, 5, 9) });
   folder = mkdtempSync(join(tmpdir(), "treadmill-"));
-  pausedSpeed = new SavedPausedSpeed(folder);
+  lastPause = new SavedPause(folder);
 });
 afterEach(() => void vi.useRealTimers());
 
@@ -171,7 +173,7 @@ async function settle<T>(promise: Promise<T>): Promise<PromiseSettledResult<T>> 
 
 async function walking(speed: number, quirks?: Quirks) {
   const pad = new WalkingPad(quirks);
-  const controller = new Controller(pad, pausedSpeed);
+  const controller = new Controller(pad, lastPause);
   await settle(controller.handle({ type: "start", speed }));
   await elapse(15_000);
   expect(pad.speed).toBe(speed);
@@ -180,7 +182,7 @@ async function walking(speed: number, quirks?: Quirks) {
 
 test("starts slowly, then goes to the speed", async () => {
   const pad = new WalkingPad();
-  const controller = new Controller(pad, pausedSpeed);
+  const controller = new Controller(pad, lastPause);
   const started = await settle(controller.handle({ type: "start", speed: 4 }));
   expect(started).toMatchObject({ status: "fulfilled", value: { target: 4 } });
   expect(pad.speed).toBeLessThanOrEqual(1);
@@ -205,7 +207,7 @@ test("a stop brings a moving belt to a standstill", async () => {
 
 test.each([0, 500, 1500, 2900])("a stop %i ms into the start holds", async (delay) => {
   const pad = new WalkingPad();
-  const controller = new Controller(pad, pausedSpeed);
+  const controller = new Controller(pad, lastPause);
   await settle(controller.handle({ type: "status" }));
   const start = Promise.allSettled([controller.handle({ type: "start", speed: 4 })]);
   await elapse(delay);
@@ -250,7 +252,7 @@ test("nothing starts the belt while it stops", async () => {
 
 test("a speed never starts a belt that stands", async () => {
   const pad = new WalkingPad();
-  const controller = new Controller(pad, pausedSpeed);
+  const controller = new Controller(pad, lastPause);
   expect(await settle(controller.handle({ type: "setSpeed", speed: 3 }))).toMatchObject({ status: "rejected" });
   expect(await settle(controller.handle({ type: "changeSpeed", delta: 0.5 }))).toMatchObject({ status: "rejected" });
   await elapse(10_000);
@@ -278,7 +280,7 @@ test("a stop connects again when the connection gets lost", async () => {
 
 test("connects again when the treadmill sends nothing", async () => {
   const pad = new WalkingPad({ deafConnections: 1 });
-  expect(await settle(new Controller(pad, pausedSpeed).handle({ type: "status" }))).toMatchObject({
+  expect(await settle(new Controller(pad, lastPause).handle({ type: "status" }))).toMatchObject({
     value: { speed: 0 },
   });
   expect(pad.connections).toBe(2);
@@ -286,7 +288,7 @@ test("connects again when the treadmill sends nothing", async () => {
 
 test("switches the sound off and on, and leaves the other switches alone", async () => {
   const pad = new WalkingPad();
-  const controller = new Controller(pad, pausedSpeed);
+  const controller = new Controller(pad, lastPause);
   expect(await settle(controller.handle({ type: "toggleSound" }))).toMatchObject({ value: { sound: false } });
   expect(pad.switches).toBe(0x0d);
   expect(await settle(controller.handle({ type: "toggleSound" }))).toMatchObject({ value: { sound: true } });
@@ -309,7 +311,7 @@ test("does not switch the sound while the belt moves, nor start it meanwhile", a
 });
 
 test("a start that failed leaves no speed behind for the next one", async () => {
-  const controller = new Controller(new WalkingPad({ staysStill: true }), pausedSpeed);
+  const controller = new Controller(new WalkingPad({ staysStill: true }), lastPause);
   expect(await settle(controller.handle({ type: "start", speed: 3 }))).toMatchObject({ status: "rejected" });
   const { target } = await controller.handle({ type: "peek" });
   expect(target).toBeUndefined();
@@ -351,7 +353,7 @@ test("a stop says so when it cannot connect", async () => {
 
 test("a start that loses its connection stops the belt again", async () => {
   const pad = new WalkingPad();
-  const start = new Controller(pad, pausedSpeed).handle({ type: "start", speed: 4 });
+  const start = new Controller(pad, lastPause).handle({ type: "start", speed: 4 });
   void start.catch(() => {});
   await elapse(1500);
   pad.loseLink();
@@ -462,8 +464,28 @@ test("a start goes back to the speed when the service and the treadmill forgot t
   await controller.disconnect();
 
   const pad = new WalkingPad();
-  const later = new Controller(pad, new SavedPausedSpeed(folder));
+  const later = new Controller(pad, new SavedPause(folder));
   await settle(later.handle({ type: "start" }));
   await elapse(15_000);
   expect(pad.speed).toBe(4);
+});
+
+test("a pause keeps the treadmill awake for an hour, and never touches a belt that moves", async () => {
+  const { pad, controller } = await walking(3);
+  controller.keepAwake();
+  await elapse(3000);
+  expect(pad.speed).toBe(3);
+
+  await settle(controller.handle({ type: "pause" }));
+  const heard = pad.pauses;
+  controller.keepAwake();
+  await elapse(1000);
+  expect(pad.pauses).toBe(heard + 1);
+  expect(controller.inUse).toBe(true);
+
+  await elapse(61 * 60_000);
+  controller.keepAwake();
+  await elapse(1000);
+  expect(pad.pauses).toBe(heard + 1);
+  expect(controller.inUse).toBe(false);
 });

@@ -3,7 +3,7 @@ import { MOVING_KMH } from "ftms-treadmill";
 import { OP } from "ftms-treadmill/protocol";
 import type { Snapshot } from "../protocol/messages";
 import { CONNECT_ATTEMPTS, type Connection } from "./connection";
-import type { PausedSpeed } from "./paused";
+import type { LastPause } from "./paused";
 import { waitUntil } from "./wait";
 
 const START_TIMEOUT_MS = 15_000;
@@ -18,6 +18,8 @@ const COUNTDOWN_MS = 6000;
 const SPEED_UP_MS = 4000;
 const SETTLED_MS = 1000;
 const RESULT_OK = 1;
+/** A pause that takes longer is over: the treadmill may sleep, and its phone app may connect. */
+const KEEP_AWAKE_MS = 60 * 60_000;
 
 /** Moves the belt. A stop overrides everything else. */
 export class Belt {
@@ -29,7 +31,7 @@ export class Belt {
 
   constructor(
     private readonly connection: Connection,
-    private readonly pausedSpeed: PausedSpeed,
+    private readonly lastPause: LastPause,
   ) {
     connection.treadmill.on("data", () => this.forgetSpeedAtStandstill());
   }
@@ -37,6 +39,22 @@ export class Belt {
   /** Whether a start or a stop is under way. */
   get busy(): boolean {
     return this.starting !== undefined || this.stopping !== undefined;
+  }
+
+  /** Whether someone paused, and will likely go on soon. */
+  get paused(): boolean {
+    const pause = this.lastPause.get();
+    return pause !== undefined && Date.now() - Date.parse(pause.at) < KEEP_AWAKE_MS;
+  }
+
+  /**
+   * A paused pad ends the session after some minutes, and then switches its
+   * Bluetooth off. Another pause changes nothing on a belt that stands, but tells
+   * the pad that someone is there.
+   */
+  keepAwake(): void {
+    if (this.paused && this.connection.linked && !this.connection.moving && !this.busy)
+      void this.connection.treadmill.pause();
   }
 
   /** Where the belt is going. Undefined once it is there, as the remote can change the speed too. */
@@ -66,13 +84,13 @@ export class Belt {
         return;
       }
       // Without a speed, the library goes back to the last one asked for.
-      this.connection.treadmill.setSpeed(this.checked(speed ?? this.pausedSpeed.get() ?? this.range.min));
+      this.connection.treadmill.setSpeed(this.checked(speed ?? this.lastPause.get()?.speed ?? this.range.min));
       const sent = await this.connection.treadmill.start();
       starting.signal.throwIfAborted();
       const started = () => this.connection.speed >= MOVING_KMH;
       if (sent) await waitUntil(() => started() || !this.connection.linked, START_TIMEOUT_MS, starting.signal);
       if (started()) {
-        this.pausedSpeed.set(undefined);
+        this.lastPause.set(undefined);
         return;
       }
       // The belt may still start, or someone may start it with the remote: it
@@ -98,14 +116,14 @@ export class Belt {
   /** Also ends the session, so the treadmill counts from zero again. */
   stop(): Promise<void> {
     this.ending = true;
-    this.pausedSpeed.set(undefined);
+    this.lastPause.set(undefined);
     return this.halt();
   }
 
   /** A start then goes back to the speed of now. */
   pause(): Promise<void> {
     if (this.connection.moving && !this.stopping && !this.slowingDown) {
-      this.pausedSpeed.set(this.target ?? this.connection.speed);
+      this.lastPause.set(this.target ?? this.connection.speed);
     }
     return this.halt();
   }
