@@ -81,8 +81,14 @@
     {
       "name": "days",
       "title": "Treadmill Days",
-      "description": "See the steps, distance, time and energy of each day, and reset today",
+      "description": "See the steps, distance, time and energy of each day, export them, and reset today",
       "mode": "view"
+    },
+    {
+      "name": "health",
+      "title": "Set up Apple Health",
+      "description": "Send every walk to Apple Health with a shortcut on your iPhone",
+      "mode": "no-view"
     },
     {
       "name": "menu-bar",

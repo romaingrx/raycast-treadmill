@@ -1,28 +1,35 @@
 // Keeps the Bluetooth connection between commands, so that they take effect at
-// once. Usage: node service.js <folder for the counts of each day>
+// once. Usage: node service.js <folder for the walks>
 import { setTimeout as sleep } from "node:timers/promises";
 import { Message, type Response, SOCKET_PATH } from "../protocol/messages";
 import { Controller } from "./controller";
 import { NobleAdapter } from "./bluetooth/noble-adapter";
+import { HEALTH_FOLDER } from "../protocol/walks";
+import { sendWalks } from "./health";
 import { record } from "./record";
 import { serve } from "./server";
 
 // A treadmill takes one connection at a time, and its phone app may want it.
 const IDLE_MS = 120_000;
+const SEND_EVERY_MS = 30_000;
 
 const [, , folder] = process.argv;
-if (!folder) throw new Error("Give a folder for the counts of each day");
+if (!folder) throw new Error("Give a folder for the walks");
 const controller = new Controller(
   new NobleAdapter(),
   (message) => console.log(new Date().toISOString(), message),
-  (counts) => {
-    try {
-      record(folder, counts);
-    } catch (error) {
-      console.error(error); // Counting must never get in the way of a stop.
-    }
-  },
+  (counts) => safely(() => record(folder, counts)),
 );
+setInterval(() => safely(() => sendWalks(folder, HEALTH_FOLDER)), SEND_EVERY_MS);
+
+/** Counting must never get in the way of a stop. */
+function safely(work: () => void): void {
+  try {
+    work();
+  } catch (error) {
+    console.error(error);
+  }
+}
 let lastActive = performance.now();
 let pending = 0;
 
