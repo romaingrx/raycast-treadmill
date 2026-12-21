@@ -1,7 +1,7 @@
 const { defineConfig } = require("eslint/config");
 const raycastConfig = require("@raycast/eslint-config");
 
-/** Keeps the parts of src/ apart: see "How it works" in the README. */
+/** Keeps the parts of src/ apart: see "How it works" in DEVELOPMENT.md. */
 const mayNotImport = (files, patterns) => ({
   files,
   rules: { "@typescript-eslint/no-restricted-imports": ["error", { patterns }] },
